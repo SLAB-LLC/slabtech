@@ -1,6 +1,6 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
-import { assignableRoles, canManageCompany, isLevel, isRole, type UserLevel, type UserRole } from './roles'
+import { assignableRoles, canManageCompany, canResetPassword, isLevel, isRole, type UserLevel, type UserRole } from './roles'
 
 /**
  * Creating and changing accounts, the same rules whether a SLAB admin does it from the admin pages or an
@@ -24,6 +24,23 @@ export async function getManagingActor(supabase: SupabaseClient): Promise<Actor>
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new AccountError('Unauthorized', 401)
   const { data: profile } = await supabase.from('user_profiles').select('role, company_id').eq('id', user.id).single()
+  if (!profile || !canManageCompany(profile.role)) throw new AccountError('Forbidden', 403)
+  return { id: user.id, role: profile.role, company_id: profile.company_id }
+}
+
+/**
+ * The same check for the mobile app, which sends the rep's Supabase access token as a bearer token
+ * (no website cookie). The token is verified with Supabase; the role always comes from user_profiles.
+ */
+export async function getManagingActorFromToken(authorization: string | null): Promise<Actor> {
+  const token = authorization?.replace(/^Bearer\s+/i, '').trim()
+  if (!token) throw new AccountError('Unauthorized', 401)
+  const anon = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  })
+  const { data: { user } } = await anon.auth.getUser(token)
+  if (!user) throw new AccountError('Unauthorized', 401)
+  const { data: profile } = await createServiceRoleClient().from('user_profiles').select('role, company_id').eq('id', user.id).single()
   if (!profile || !canManageCompany(profile.role)) throw new AccountError('Forbidden', 403)
   return { id: user.id, role: profile.role, company_id: profile.company_id }
 }
@@ -172,13 +189,40 @@ async function loadManagedTarget(actor: Actor, targetId: string) {
   return target
 }
 
-/** An owner or SLAB admin setting a new password for someone who forgot theirs */
-export async function setAccountPassword(actor: Actor, targetId: string, password: unknown) {
+/**
+ * An owner or SLAB admin setting a new password for someone who forgot theirs.
+ * Owners: only reps and managers in their own company (never other owners or SLAB admins).
+ * Afterwards the account is signed out on every device, so anyone still using the old password is out,
+ * and the reset is written to password_reset_log (sql/password-reset-log.sql).
+ */
+export async function setAccountPassword(actor: Actor, targetId: string, password: unknown, via: 'web' | 'app' = 'web') {
   const pw = String(password ?? '')
   if (pw.length < 6) throw new AccountError('Password must be at least 6 characters')
-  await loadManagedTarget(actor, targetId)
-  const { error } = await createServiceRoleClient().auth.admin.updateUserById(targetId, { password: pw })
+  if (pw.length > 72) throw new AccountError('Password is too long')
+  if (targetId === actor.id) throw new AccountError('Change your own password from your profile', 400)
+  const target = await loadManagedTarget(actor, targetId)
+  if (!canResetPassword(actor.role, target.role)) {
+    throw new AccountError('Owners can reset passwords for reps and managers only', 403)
+  }
+
+  const service = createServiceRoleClient()
+  const { error } = await service.auth.admin.updateUserById(targetId, { password: pw })
   if (error) throw new AccountError(error.message, 500)
+
+  // Kick every old sign-in (sql/login-sharing-protection.sql). The new password already works, so a
+  // failure here is logged, not shown.
+  const { error: signOutError } = await service.rpc('security_sign_out_user', { p_user_id: targetId })
+  if (signOutError) console.error('Password reset: sign-out failed', signOutError)
+
+  const { error: logError } = await service.from('password_reset_log').insert({
+    actor_id: actor.id,
+    actor_role: actor.role,
+    target_id: targetId,
+    target_role: target.role,
+    company_id: target.company_id,
+    via,
+  })
+  if (logError) console.error('Password reset: log failed', logError)
 }
 
 export function accountErrorResponse(err: unknown) {

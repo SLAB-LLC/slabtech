@@ -34,5 +34,12 @@ export function assignableRoles(actorRole: string | null | undefined): UserRole[
   return []
 }
 
+/** Whose password an account may reset: owners only their reps and managers, SLAB admins anyone */
+export function canResetPassword(actorRole: string | null | undefined, targetRole: string | null | undefined) {
+  if (actorRole === 'super_admin') return true
+  if (actorRole === 'company_admin') return targetRole === 'user' || targetRole === 'manager' || !targetRole
+  return false
+}
+
 export const isRole = (v: unknown): v is UserRole => typeof v === 'string' && (ALL_ROLES as string[]).includes(v)
 export const isLevel = (v: unknown): v is UserLevel => typeof v === 'string' && (LEVELS as string[]).includes(v)

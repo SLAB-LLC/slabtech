@@ -73,7 +73,7 @@ export function ResetPasswordModal({ userId, name, email, onClose }: ResetPasswo
         {done ? (
           <>
             <div className="bg-green-50 border border-green-200 text-green-800 rounded-lg px-4 py-3 mb-4 text-sm">
-              Done. Their old password no longer works. Send them this:
+              Done. Their old password no longer works and they're signed out on every device. Send them this:
             </div>
             <pre className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-sm text-gray-900 whitespace-pre-wrap select-all mb-4">{loginText}</pre>
             <div className="flex gap-3">
