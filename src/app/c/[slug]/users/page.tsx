@@ -7,6 +7,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { CreateAccountModal, RoleLevelPicker } from '@/components/users/AccountControls'
 import { ResetPasswordModal } from '@/components/users/ResetPasswordModal'
+import { canResetPassword } from '@/utils/users/roles'
 
 interface UserProfile {
   id: string
@@ -209,7 +210,7 @@ export default function CompanyUsersPage() {
                         >
                           View Details
                         </Link>
-                        {user.role !== 'super_admin' && (
+                        {me && user.id !== me.id && canResetPassword(me.role, user.role) && (
                           <button
                             onClick={() => setResetting(user)}
                             className="text-sm font-medium text-gray-500 hover:text-gray-700 hover:underline"
