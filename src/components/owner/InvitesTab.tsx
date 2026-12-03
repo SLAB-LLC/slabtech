@@ -149,6 +149,7 @@ export function InvitesTab({ me, companyId, companyName, roster, reload, flash }
               <tr>
                 <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Email</th>
                 <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Role</th>
+                <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Level</th>
                 <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Team</th>
                 <th className="px-4 py-2 text-left text-xs font-semibold text-gray-500 uppercase">Link works until</th>
                 <th className="px-4 py-2"></th>
@@ -159,13 +160,14 @@ export function InvitesTab({ me, companyId, companyName, roster, reload, flash }
                 <tr key={i.id}>
                   <td className="px-4 py-2 text-gray-900">{i.email}</td>
                   <td className="px-4 py-2 text-gray-600">{roleName(i.role)}</td>
+                  <td className="px-4 py-2 text-gray-600">{i.level === 'vet' ? 'Vet' : 'Rookie'}</td>
                   <td className="px-4 py-2 text-gray-600">{teamName(i.teamId)}</td>
                   <td className="px-4 py-2 text-gray-600">{new Date(i.expiresAt).toLocaleDateString()}</td>
                   <td className="px-4 py-2 text-right">
                     <button
                       type="button"
                       disabled={sending}
-                      onClick={() => invite({ email: i.email, role: i.role === 'manager' ? 'manager' : 'user', teamId: i.teamId })}
+                      onClick={() => invite({ email: i.email, role: i.role === 'manager' ? 'manager' : 'user', level: i.level === 'vet' ? 'vet' : 'rookie', teamId: i.teamId })}
                       className="text-xs font-medium hover:underline disabled:opacity-40"
                       style={{ color: 'var(--company-primary)' }}
                     >
