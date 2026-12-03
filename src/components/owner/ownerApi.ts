@@ -37,6 +37,8 @@ export interface RosterInvite {
   id: string
   email: string
   role: string
+  /** Rookie or vet, once sql/invite-level.sql adds it to company_roster() */
+  level?: 'rookie' | 'vet' | null
   teamId: string | null
   expiresAt: string
 }
