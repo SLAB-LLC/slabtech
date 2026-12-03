@@ -3233,7 +3233,7 @@ function countUp(el, to){
   if (reduceMotion || from === to) { el.textContent = to + '%'; return; }
   const start = performance.now(), dur = 800;
   const step = (t) => {
-    const k = Math.min(1, (t - start) / dur), e = 1 - Math.pow(1 - k, 3);
+    const k = Math.max(0, Math.min(1, (t - start) / dur)), e = 1 - Math.pow(1 - k, 3);   // rAF time can predate start in a throttled iframe
     el.textContent = Math.round(from + (to - from) * e) + '%';
     el._raf = k < 1 ? requestAnimationFrame(step) : 0;
   };
