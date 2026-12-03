@@ -9,7 +9,7 @@
  * component plays the app's part: it hands the page a ReactNativeWebView stand-in, signs in with Supabase,
  * and sends the visitor to their dashboard once the page has shown ACCESS GRANTED.
  *
- * When the app's login changes, copy slab-mobile's assets/game/login.html over public/app-login.html again.
+ * When the app's login changes, copy slab-mobile's assets/game/login.html over public/app-login.html again, and re-add the ?nointro check after `const LOGIN = ...` (the website skips the SLAB intro).
  */
 import { useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
@@ -105,7 +105,7 @@ export default function CrtLogin() {
     <main style={{ position: 'fixed', inset: 0, background: '#000' }}>
       <iframe
         ref={frameRef}
-        src="/app-login.html"
+        src="/app-login.html?nointro"
         title="SLAB log in"
         onLoad={wire}
         style={{ border: 0, width: '100%', height: '100%', display: 'block' }}

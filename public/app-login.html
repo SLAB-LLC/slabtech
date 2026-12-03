@@ -136,6 +136,8 @@ $('bt-big').textContent = [0,1,2,3,4].map(r => [...'SLAB'].map(ch => BT_BIG[ch][
 })($('bt-beaker'));
 
 const LOGIN = window.SLAB_LOGIN || {};
+// Website: /app-login.html?nointro opens straight on the login (no SLAB flicker/slide)
+if (/[?&]nointro\b/.test(location.search)) LOGIN.noIntro = true;
 window.appSetBuild = (b) => { const f = document.querySelector('.bt-foot'); f.textContent = 'BUILD ' + b; f.style.justifyContent = 'center'; f.style.textAlign = 'center'; };
 if (LOGIN.build) window.appSetBuild(LOGIN.build);
 
