@@ -266,9 +266,9 @@ img.lg{max-width:200px;object-fit:contain}
 .pix-h{font-family:var(--pixel);font-weight:400;font-size:clamp(22px,4vw,44px);color:var(--bone);margin:0;letter-spacing:.04em}
 .rail{display:flex;gap:18px;width:max-content;margin-top:36px;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;will-change:transform}
 .rail.grab{cursor:grabbing}
-.rail img{pointer-events:none}
+.rail img,.rail video{pointer-events:none}
 .rail figure{margin:0;width:230px;flex:0 0 auto}
-.rail img{width:230px;height:300px;object-fit:cover;border:2px solid var(--line)}
+.rail img,.rail video{width:230px;height:300px;object-fit:cover;border:2px solid var(--line);display:block;background:#000}
 .rail figcaption{display:flex;justify-content:space-between;font-family:var(--pixel);font-size:7px;color:var(--bone-dim);padding-top:8px}
 footer{background:#000;padding-block:40px calc(40px + env(safe-area-inset-bottom,0px));font-family:var(--pixel);font-size:8px;color:var(--bone-dim)}
 footer .flinks a{color:inherit;text-decoration:none}footer .flinks a:hover{color:var(--orange)}
@@ -497,9 +497,10 @@ const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 
 /* ================= the wall + form ================= */
-const posters = [['doberman','HOLD THE LINE'],['skeleton-yellow','DEAD TRAINING'],['fire-ring','FORGED'],['gasmask','DOOR IN SIGHT'],['vhs','THE TAPES'],['viper','NIGHT SHIFT'],['cowboy','OUT WEST'],['red-hero','THE SUMMIT'],['field-fire','FIELD WORK'],['skeleton-rays','REACH']];
+const posters = [['doberman','HOLD THE LINE'],['skeleton-yellow','DEAD TRAINING'],['hand-fire','THE OFFER'],['fire-ring','FORGED'],['gasmask','DOOR IN SIGHT'],['field-fire','FIELD WORK'],['vhs','THE TAPES'],['skeleton-rays','REACH'],['cowboy','OUT WEST'],['viper','NIGHT SHIFT'],['bliss','START UP'],['cliff-dive','SEND IT'],['pixel-hands','CREATION'],['red-hero','THE SUMMIT']];
 document.getElementById('rail').innerHTML = [0, 1].map(copy => posters.map(([f, n], i) =>
-  `<figure${copy ? ' aria-hidden="true"' : ''}><img src="/home/img/poster-${f}.jpg" alt="${copy ? '' : 'SLAB poster: ' + n.toLowerCase()}" loading="lazy"><figcaption><b>SPECIMEN ${String(i + 1).padStart(2, '0')}</b><span>${n}</span></figcaption></figure>`).join('')).join('');
+  `<figure${copy ? ' aria-hidden="true"' : ''}><img src="/home/img/poster-${f}.jpg" alt="${copy ? '' : 'SLAB poster: ' + n.toLowerCase()}" loading="lazy"><figcaption><b>SPECIMEN ${String(i + 1).padStart(2, '0')}</b><span>${n}</span></figcaption></figure>`).join('')
+  + `<figure${copy ? ' aria-hidden="true"' : ''}><video src="/home/img/hero-loop.mp4" poster="/home/img/hero-poster.jpg" muted loop playsinline autoplay></video><figcaption><b>SPECIMEN ${String(posters.length + 1).padStart(2, '0')}</b><span>FIELD TAPE</span></figcaption></figure>`).join('');
 /* ================= little animated pixel icons for the "no training" cards ================= */
 (function anims(){
   const P = (g, x, y, c, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
