@@ -13,6 +13,12 @@ const nextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  // The homepage is a static page (public/home/index.html: the click-through story,
+  // the generic app demo in public/home/demo/app.html, the form, the wall).
+  // src/app/page.tsx (HomeV2) stays as the fallback if this rewrite is removed.
+  async rewrites() {
+    return { beforeFiles: [{ source: '/', destination: '/home/index.html' }] };
+  },
   // Explicitly use webpack to avoid Turbopack issues
   turbopack: {},
   experimental: {
