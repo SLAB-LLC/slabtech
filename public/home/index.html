@@ -66,23 +66,34 @@ header.top nav a{white-space:nowrap}
 .menu a:last-child{border-bottom:0}
 @media (max-width:1060px){header.top nav a.hide-sm{display:none}.menu-btn{display:flex}}
 
+
+/* ---------- intro: flicker the logo, then slide the curtain up ---------- */
+#intro{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transform:translate3d(0,0,0);will-change:transform}
+#intro img{width:min(320px,60vw);height:auto;opacity:0}
+#intro .tag{font-family:var(--pixel);font-size:12px;letter-spacing:.25em;color:var(--orange);opacity:0}
+#intro.flick img{animation:flick .66s steps(1,end) forwards}
+@keyframes flick{0%{opacity:1}9%{opacity:0}18%{opacity:1}27%{opacity:0}36%{opacity:1}45%{opacity:0}54%,100%{opacity:1}}
+#intro.tagon .tag{opacity:1;transition:opacity .2s}
+#intro.up{transform:translate3d(0,-100%,0);transition:transform .55s cubic-bezier(.77,0,.175,1)}
 /* ---------- hero ---------- */
-.hero{position:relative;min-height:100vh;min-height:var(--vh,100svh);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding-block:calc(var(--hb,64px) + 4px) 28px;
+.hero{position:relative;min-height:100vh;min-height:var(--vh,100svh);min-height:max(var(--vh,100svh),100lvh);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden;padding-block:calc(var(--hb,64px) + 4px) 28px;
   background:radial-gradient(ellipse at 50% 45%,#2a1407 0%,#000 62%)}
 .hero h1{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:clamp(60px,13vw,184px);line-height:.88;letter-spacing:.005em;margin:0}
 .hero h1 .row{display:block;white-space:nowrap}
 @media (max-width:640px){.hero h1{font-size:clamp(40px,12.4vw,80px)}}
 .xout{position:relative;display:inline-block}
 .xout svg{position:absolute;left:-5%;top:4%;width:110%;height:94%;overflow:visible;pointer-events:none}
-.xout svg path{fill:none;stroke:var(--red);stroke-width:13;stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:0;will-change:stroke-dashoffset}
-.hero.play .xout svg path{stroke-dashoffset:1;opacity:0;animation:draw .2s cubic-bezier(.3,.6,.4,1) both}
-.hero.play .xout svg path:nth-child(1){animation-delay:.3s}
-.hero.play .xout svg path:nth-child(2){animation-delay:.52s}
-@keyframes draw{0%{stroke-dashoffset:1;opacity:0}2%{opacity:1}100%{stroke-dashoffset:0;opacity:1}}
+.xout svg path{fill:none;stroke:var(--red);stroke-width:13;stroke-linecap:round;stroke-dasharray:1000;stroke-dashoffset:0}
+.hero:not(.done) .xout svg path{opacity:0}
+.hero.play .xout svg path{stroke-dashoffset:1000;animation:draw .16s linear forwards}
+.hero.play .xout svg path:nth-child(1){animation-delay:.25s}
+.hero.play .xout svg path:nth-child(2){animation-delay:.43s}
+@keyframes draw{0%{stroke-dashoffset:1000;opacity:1}100%{stroke-dashoffset:0;opacity:1}}
 .scrawl{display:block;font-family:var(--marker);text-transform:none;color:var(--orange);font-size:.8em;line-height:1.05;transform:rotate(-4deg);margin-top:.06em;white-space:nowrap;clip-path:inset(-20% -5% -20% 0)}
-.hero.play .scrawl{-webkit-clip-path:inset(-20% 100% -20% 0);clip-path:inset(-20% 100% -20% 0);animation:wipe .5s cubic-bezier(.4,0,.2,1) .78s forwards}
-@keyframes wipe{to{-webkit-clip-path:inset(-20% -5% -20% 0);clip-path:inset(-20% -5% -20% 0)}}
-.down{margin-top:32px;display:flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none}
+.hero:not(.done) .scrawl{-webkit-clip-path:inset(-20% 100% -20% 0);clip-path:inset(-20% 100% -20% 0)}
+.hero.play .scrawl{animation:wipe .55s steps(12) .66s both}
+@keyframes wipe{from{-webkit-clip-path:inset(-20% 100% -20% 0);clip-path:inset(-20% 100% -20% 0)}to{-webkit-clip-path:inset(-20% -5% -20% 0);clip-path:inset(-20% -5% -20% 0)}}
+.hero:not(.done) .down{opacity:0}.down{transition:opacity .4s .9s;margin-top:32px;display:flex;flex-direction:column;align-items:center;gap:10px;text-decoration:none}
 .down svg{width:44px;height:44px;animation:hop 1.1s ease-in-out infinite}
 .hero.play .down{opacity:0;animation:fadeUp .5s ease-out 1.3s forwards}
 @keyframes hop{0%,100%{transform:none}50%{transform:translateY(10px)}}
@@ -274,6 +285,26 @@ footer img{height:30px;width:auto}
 </head>
 <body>
 
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const intro = document.getElementById('intro'), hero = document.getElementById('hero');
+  const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const go = () => { hero.classList.add('done', 'play'); };
+  if (RM) { intro.remove(); go(); return; }
+  const fonts = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]) : Promise.resolve();
+  const img = intro.querySelector('img');
+  const imgReady = img.complete ? Promise.resolve() : new Promise(r => { img.onload = img.onerror = r; setTimeout(r, 1200); });
+  Promise.all([fonts, imgReady]).then(() => {
+    requestAnimationFrame(() => intro.classList.add('flick'));
+    setTimeout(() => intro.classList.add('tagon'), 660);
+    setTimeout(() => intro.classList.add('up'), 1360);
+    setTimeout(go, 1700);                     // the X starts as the curtain clears
+    setTimeout(() => intro.remove(), 2000);
+  });
+  setTimeout(() => { if (document.body.contains(intro)) { intro.remove(); go(); } }, 4500);   // never stuck behind the curtain
+});
+</script>
 <header class="top">
   <img src="/home/img/logo-dark.png" alt="SLAB">
   <nav>
@@ -294,11 +325,12 @@ footer img{height:30px;width:auto}
   </div>
 </header>
 
-<section class="hero play wrap" id="hero">
+<div id="intro" aria-hidden="true"><img src="/home/img/logo-dark.png" alt=""><div class="tag">SALES LAB</div></div>
+<section class="hero wrap" id="hero">
   <h1 aria-label="Your D2D sales training doesn't suck.">
     <span class="row">Your D2D sales</span>
     <span class="row">training</span>
-    <span class="row"><span class="xout">sucks.<svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M8 10 C 90 40, 200 70, 292 92"/><path pathLength="1" d="M286 6 C 200 30, 110 66, 14 94"/></svg></span></span>
+    <span class="row"><span class="xout">sucks.<svg viewBox="0 0 300 100" preserveAspectRatio="none" aria-hidden="true"><path d="M8 10 C 90 40, 200 70, 292 92"/><path d="M286 6 C 200 30, 110 66, 14 94"/></svg></span></span>
     <span class="scrawl">doesn&#8217;t suck.</span>
   </h1>
   <a class="down" href="#story" aria-label="Jump down: why nobody uses it">
@@ -415,7 +447,7 @@ footer img{height:30px;width:auto}
       </figure>
     </div>
     <div class="phone" id="phone">
-      <iframe src="/home/demo/app.html" title="SLAB app demo" id="demo-frame"></iframe>
+      <iframe src="/home/demo/app.html" title="SLAB app demo" id="demo-frame" loading="lazy"></iframe>
     </div>
   </div>
 </section>
@@ -736,7 +768,10 @@ function drawCube(x, y, now, i){
 /* --- the story: T rests on whole numbers (0..5, one per text); a click plays T to the next one --- */
 const DUR = [2000, 6200, 1600, 2800, 2200];
 let T = 0, play = null;
+let storyOn = false;
+if ('IntersectionObserver' in window) new IntersectionObserver(es => { storyOn = es[0].isIntersecting; }).observe(document.getElementById('story')); else storyOn = true;
 function frame(now){
+  if (!storyOn && !play) { requestAnimationFrame(frame); return; }
   if (play) {
     const k = clamp((now - play.start) / play.dur);
     T = lerp(play.from, play.to, k);
