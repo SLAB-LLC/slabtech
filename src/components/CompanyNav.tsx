@@ -6,11 +6,13 @@ import { useState } from 'react'
 interface CompanyNavProps {
   slug: string
   isCompanyAdmin: boolean
+  /** Managers get My Team (their team's reps) on the same page owners use */
+  isManager?: boolean
   primaryColor: string
   secondaryColor: string
 }
 
-export function CompanyNav({ slug, isCompanyAdmin, primaryColor, secondaryColor }: CompanyNavProps) {
+export function CompanyNav({ slug, isCompanyAdmin, isManager, primaryColor, secondaryColor }: CompanyNavProps) {
   const [hoveredLink, setHoveredLink] = useState<string | null>(null)
 
   const getLinkStyle = (linkName: string) => ({
@@ -46,6 +48,16 @@ export function CompanyNav({ slug, isCompanyAdmin, primaryColor, secondaryColor 
         >
           Training
         </Link>
+        {isManager && !isCompanyAdmin && (
+          <Link
+            href={`/c/${slug}/users`}
+            style={getLinkStyle('users')}
+            onMouseEnter={() => setHoveredLink('users')}
+            onMouseLeave={() => setHoveredLink(null)}
+          >
+            My Team
+          </Link>
+        )}
         {isCompanyAdmin && (
           <>
             <Link
@@ -54,7 +66,7 @@ export function CompanyNav({ slug, isCompanyAdmin, primaryColor, secondaryColor 
               onMouseEnter={() => setHoveredLink('users')}
               onMouseLeave={() => setHoveredLink(null)}
             >
-              Users
+              Owner View
             </Link>
             <Link
               href={`/c/${slug}/usage`}

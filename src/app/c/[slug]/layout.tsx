@@ -107,6 +107,7 @@ export default async function CompanyLayout({
               <CompanyNav
                 slug={slug}
                 isCompanyAdmin={isCompanyAdmin}
+                isManager={profile.role === 'manager'}
                 primaryColor={primaryColor}
                 secondaryColor={secondaryColor}
               />

@@ -1,263 +1,72 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { createClient } from '@/utils/supabase/client'
-import { Heading, Text, Card } from '@/components'
+import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
-import Link from 'next/link'
-import { CreateAccountModal, RoleLevelPicker } from '@/components/users/AccountControls'
-import { ResetPasswordModal } from '@/components/users/ResetPasswordModal'
-import { canResetPassword } from '@/utils/users/roles'
+import { createClient } from '@/utils/supabase/client'
+import { OwnerConsole } from '@/components/owner/OwnerConsole'
+import { AccountsTable } from '@/components/owner/AccountsTable'
 
-interface UserProfile {
-  id: string
-  email: string
-  display_name: string | null
-  role: string
-  level: string | null
-  is_active: boolean
-  created_at: string
-}
-
-interface Company {
-  id: string
-  name: string
-  account_limit: number | null
-}
-
+/**
+ * The company's Owner view on the website: the same roster, teams, invites, announcements and training rules
+ * as the app's Owner view, laid out for a computer. Owners (and SLAB admins on their own company) get all of
+ * it; managers get My Team (their team's reps, levels and messages). The tools act on the signed-in account's
+ * own company, so a SLAB admin looking at another company gets the plain accounts list instead.
+ */
 export default function CompanyUsersPage() {
   const params = useParams()
   const slug = params?.slug as string
-  const [loading, setLoading] = useState(true)
-  const [users, setUsers] = useState<UserProfile[]>([])
-  const [company, setCompany] = useState<Company | null>(null)
-  const [showCreateModal, setShowCreateModal] = useState(false)
-  const [resetting, setResetting] = useState<UserProfile | null>(null)
-  const [me, setMe] = useState<{ id: string; role: string } | null>(null)
-  const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-
-  const supabase = createClient()
+  const [state, setState] = useState<
+    | { kind: 'loading' }
+    | { kind: 'console'; me: { id: string; role: string; name: string }; company: { id: string; name: string } }
+    | { kind: 'accounts' }
+    | { kind: 'denied' }
+  >({ kind: 'loading' })
 
   useEffect(() => {
-    fetchData()
-  }, [])
-
-  const fetchData = async () => {
-    try {
-      // Get current user
+    const supabase = createClient()
+    ;(async () => {
       const { data: { user } } = await supabase.auth.getUser()
-      if (!user) return
-      const { data: myProfile } = await supabase.from('user_profiles').select('role').eq('id', user.id).single()
-      setMe({ id: user.id, role: myProfile?.role ?? 'user' })
-
-      // Get the company from the URL slug (not the user's company)
-      const { data: companyData } = await supabase
-        .from('companies')
-        .select('id, name, slug, account_limit')
-        .eq('slug', slug)
-        .single()
-
-      if (!companyData) return
-      setCompany(companyData as Company)
-
-      // Fetch all users in THIS company
-      const { data: companyUsers } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('company_id', companyData.id)
-        .order('created_at', { ascending: false })
-
-      if (companyUsers) {
-        setUsers(companyUsers as UserProfile[])
+      if (!user) return setState({ kind: 'denied' })
+      const [{ data: me }, { data: company }] = await Promise.all([
+        supabase.from('user_profiles').select('role, company_id, display_name, email').eq('id', user.id).single(),
+        supabase.from('companies').select('id, name').eq('slug', slug).single(),
+      ])
+      if (!me || !company) return setState({ kind: 'denied' })
+      const runsTeams = ['company_admin', 'super_admin', 'manager'].includes(me.role)
+      if (runsTeams && me.company_id === company.id) {
+        setState({
+          kind: 'console',
+          me: { id: user.id, role: me.role, name: me.display_name || me.email || '' },
+          company: { id: company.id, name: company.name },
+        })
+      } else if (me.role === 'super_admin') {
+        setState({ kind: 'accounts' })
+      } else {
+        setState({ kind: 'denied' })
       }
-    } catch (error) {
-      console.error('Error fetching data:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
+    })()
+  }, [slug])
 
-  const handleToggleActive = async (userId: string, currentStatus: boolean) => {
-    try {
-      const response = await fetch(`/api/company/users/${userId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ is_active: !currentStatus }),
-      })
-
-      if (!response.ok) {
-        const data = await response.json()
-        setMessage({ type: 'error', text: data.error || 'Failed to update user' })
-        return
-      }
-
-      setMessage({ type: 'success', text: `User ${!currentStatus ? 'activated' : 'deactivated'} successfully!` })
-      fetchData()
-
-      // Auto-dismiss
-      setTimeout(() => setMessage(null), 3000)
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Failed to update user' })
-    }
-  }
-
-  if (loading) {
+  if (state.kind === 'loading') {
     return (
       <div className="flex justify-center py-12">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-success-gold"></div>
       </div>
     )
   }
-
-  const activeUsers = users.filter(u => u.is_active).length
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <div style={{ color: 'var(--company-primary)' }}>
-            <Heading level={1} size="xl">User Management</Heading>
-          </div>
-          <Text variant="muted" className="mt-1">
-            {company?.account_limit
-              ? `${activeUsers} / ${company.account_limit} active users`
-              : `${activeUsers} active users`
-            }
-          </Text>
+  if (state.kind === 'denied') {
+    return <div className="bg-white rounded-lg border border-gray-200 p-8 text-center text-gray-600">Only owners and managers can manage the team.</div>
+  }
+  if (state.kind === 'accounts') {
+    return (
+      <div className="space-y-4">
+        <div className="rounded-lg border border-purple-200 bg-purple-50 p-4 text-sm text-purple-800">
+          You&apos;re a SLAB admin looking at another company. Teams, invites and announcements act on your own company, so this
+          page shows the plain accounts list. The company&apos;s owner sees the full Owner view here.
         </div>
-        <button
-          onClick={() => setShowCreateModal(true)}
-          className="px-4 py-2 rounded-lg font-semibold text-white transition-all hover:opacity-90"
-          style={{ backgroundColor: 'var(--company-primary)' }}
-        >
-          + Create User
-        </button>
+        <AccountsTable slug={slug} />
       </div>
-
-      {/* Message Banner */}
-      {message && (
-        <div className={`p-4 rounded-lg border ${
-          message.type === 'success'
-            ? 'bg-green-50 border-green-200 text-green-800'
-            : 'bg-red-50 border-red-200 text-red-800'
-        }`}>
-          {message.text}
-        </div>
-      )}
-
-      {/* Users Table */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        {users.length === 0 ? (
-          <div className="text-center py-12">
-            <Text variant="muted" className="text-gray-500">No users found</Text>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full">
-              <thead>
-                <tr className="border-b border-gray-200">
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">User</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role · Level</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200">
-                {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-4">
-                      <Text className="font-medium text-gray-900">{user.display_name || 'No name'}</Text>
-                    </td>
-                    <td className="px-4 py-4">
-                      <Text size="sm" className="text-gray-600">{user.email}</Text>
-                    </td>
-                    <td className="px-4 py-4">
-                      {me && (
-                        <RoleLevelPicker
-                          actorRole={me.role}
-                          userId={user.id}
-                          role={user.role}
-                          level={user.level}
-                          isSelf={user.id === me.id}
-                          onChanged={fetchData}
-                          onError={(text) => setMessage({ type: 'error', text })}
-                        />
-                      )}
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className={`inline-flex px-2 py-1 text-xs font-medium rounded-full ${
-                        user.is_active
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-gray-100 text-gray-700'
-                      }`}>
-                        {user.is_active ? 'Active' : 'Inactive'}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <Text size="sm" variant="muted" className="text-gray-500">
-                        {new Date(user.created_at).toLocaleDateString()}
-                      </Text>
-                    </td>
-                    <td className="px-4 py-4 text-right">
-                      <div className="flex items-center justify-end gap-3">
-                        <Link
-                          href={`/c/${slug}/users/${user.id}`}
-                          className="text-sm font-medium hover:underline"
-                          style={{ color: 'var(--company-primary)' }}
-                        >
-                          View Details
-                        </Link>
-                        {me && user.id !== me.id && canResetPassword(me.role, user.role) && (
-                          <button
-                            onClick={() => setResetting(user)}
-                            className="text-sm font-medium text-gray-500 hover:text-gray-700 hover:underline"
-                          >
-                            Reset password
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handleToggleActive(user.id, user.is_active)}
-                          className="text-sm font-medium text-gray-500 hover:text-gray-700 hover:underline"
-                        >
-                          {user.is_active ? 'Deactivate' : 'Activate'}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {resetting && (
-        <ResetPasswordModal
-          userId={resetting.id}
-          name={resetting.display_name || resetting.email}
-          email={resetting.email}
-          onClose={() => setResetting(null)}
-        />
-      )}
-
-      {/* Create User Modal: the same form SLAB admins use */}
-      {showCreateModal && me && (
-        <CreateAccountModal
-          actorRole={me.role}
-          companyId={company?.id}
-          seatsNote={company?.account_limit ? `${activeUsers} / ${company.account_limit} active accounts used` : null}
-          onClose={() => setShowCreateModal(false)}
-          onCreated={() => {
-            setShowCreateModal(false)
-            setMessage({ type: 'success', text: 'User created successfully!' })
-            fetchData()
-            setTimeout(() => setMessage(null), 4000)
-          }}
-        />
-      )}
-    </div>
-  )
+    )
+  }
+  return <OwnerConsole slug={slug} me={state.me} company={state.company} />
 }
