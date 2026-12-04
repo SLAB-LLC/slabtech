@@ -48,8 +48,12 @@ export async function POST(request: NextRequest) {
     if (!t || !b) return NextResponse.json({ error: 'Add a title and a message' }, { status: 400 })
 
     const owner = me.role !== 'manager'
-    const { data: myTeams } = await service.from('teams').select('id').eq('company_id', me.company_id).eq('manager_id', me.id)
-    const managed = new Set((myTeams ?? []).map((x) => x.id))
+    // Every team this person manages (team_managers; teams.manager_id before that SQL is run)
+    const [{ data: myTeams }, { data: coTeams }] = await Promise.all([
+      service.from('teams').select('id').eq('company_id', me.company_id).eq('manager_id', me.id),
+      service.from('team_managers').select('team_id').eq('user_id', me.id),
+    ])
+    const managed = new Set([...(myTeams ?? []).map((x) => x.id), ...(coTeams ?? []).map((x) => x.team_id)])
 
     // The sender gets a copy of company and team sends, so they see what reps see
     let query = service.from('user_profiles').select('id, team_id').eq('company_id', me.company_id).eq('is_active', true)
