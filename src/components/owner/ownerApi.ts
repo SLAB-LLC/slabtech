@@ -29,9 +29,15 @@ export interface RosterRep {
 export interface RosterTeam {
   id: string
   name: string
+  /** The first manager (older builds read only this) */
   managerId: string | null
+  /** Every manager of the team, first one first (sql/team-managers-migration.sql) */
+  managerIds?: string[]
   goal: number
 }
+
+/** A team's managers, falling back to managerId before the multi-manager SQL is run */
+export const teamManagers = (t: RosterTeam): string[] => (t.managerIds ?? (t.managerId ? [t.managerId] : []))
 
 export interface RosterInvite {
   id: string
@@ -101,12 +107,13 @@ export async function manageRep(p: { id: string; role?: string; level?: string; 
   if (error) fail(error)
 }
 
-export async function saveTeam(p: { id?: string | null; name: string; managerId?: string | null; goal?: number }) {
+export async function saveTeam(p: { id?: string | null; name: string; managerIds: string[]; goal?: number }) {
   const { data, error } = await createClient().rpc('save_team', {
     p_id: p.id || null,
     p_name: p.name,
-    p_manager: p.managerId || null,
+    p_manager: p.managerIds[0] ?? null,
     p_goal: p.goal ?? null,
+    p_managers: p.managerIds,
   })
   if (error) fail(error)
   return data as string

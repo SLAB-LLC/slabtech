@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { notify, sentList, type Roster, type SentAnnouncement } from './ownerApi'
+import { notify, sentList, teamManagers, type Roster, type SentAnnouncement } from './ownerApi'
 import type { Flash, Me } from './OwnerConsole'
 
 const inputClass =
@@ -16,7 +16,7 @@ interface Props {
 
 /** Push notifications to the company, a team or one rep: the same sends as the app's Owner view and My Team */
 export function AnnounceTab({ me, owner, roster, flash }: Props) {
-  const myTeams = owner ? roster.teams : roster.teams.filter((t) => t.managerId === me.id)
+  const myTeams = owner ? roster.teams : roster.teams.filter((t) => teamManagers(t).includes(me.id))
   const reps = roster.reps.filter((r) => r.id !== me.id && r.active)
   const [to, setTo] = useState<'all' | 'team' | 'rep'>(owner ? 'all' : 'team')
   const [teamId, setTeamId] = useState(myTeams[0]?.id ?? '')

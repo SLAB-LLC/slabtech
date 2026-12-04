@@ -69,6 +69,15 @@ export async function POST(
       // Don't fail the request, user was created successfully
     }
 
+    // Invited as a manager of a team: they manage it as soon as they join (a team can have several managers)
+    if (invite.role === 'manager' && invite.team_id) {
+      const { error: tmError } = await supabase
+        .from('team_managers')
+        .upsert({ team_id: invite.team_id, user_id: authData.user.id }, { onConflict: 'team_id,user_id', ignoreDuplicates: true })
+      if (tmError) console.error('Failed to add team manager:', tmError)
+      await supabase.from('teams').update({ manager_id: authData.user.id }).eq('id', invite.team_id).is('manager_id', null)
+    }
+
     return NextResponse.json({
       success: true,
       message: 'Account created successfully',
