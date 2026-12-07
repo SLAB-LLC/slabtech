@@ -156,6 +156,6 @@ export const config = {
     '/config/:path*',
     '/transcripts/:path*',
     '/security/:path*',
-    '/((?!_next/static|_next/image|favicon.ico|api/process-audio|api/purchase-inquiry|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|api/process-audio|api/purchase-inquiry|api/live-reps|.*\\.(?:svg|png|jpg|jpeg|gif|webp|mp4)$).*)',
   ],
 }
