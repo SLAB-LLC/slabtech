@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { isPro } from '@/utils/solo/plan'
 
 /**
  * Ask Marshall: the app's AI coach (slab-mobile src/services/coach.service.ts, set
@@ -15,7 +16,8 @@ import { NextRequest, NextResponse } from 'next/server'
  *      is in the Vault (the day's vault_days.audio_prefix and the door's number)
  *   or { error: code } where code is 'no_coach' | 'rate_limited' | 'failed'
  *
- * Daily limit: each rep gets COACH_DAILY_LIMIT questions per day (env var, default 1), counted
+ * Daily limit: a Free rep gets COACH_DAILY_LIMIT questions per day (env var, default 1); a Pro rep
+ * (sql/solo-plans-migration.sql user_is_pro) gets a fair-use cap of COACH_PRO_DAILY_LIMIT (default 40). Counted
  * from coach_messages, with the day starting at midnight America/Denver. Past the limit the
  * route answers 200 { reply: <come back tomorrow>, clips: [], limited: true } before calling
  * Claude, so no tokens are spent and every app version shows it as a normal chat bubble.
@@ -32,6 +34,7 @@ const MAX_CHARS = 4000
 const TOP = 4
 const LINK_SECONDS = 12 * 3600
 const DAILY_LIMIT = Math.max(1, parseInt(process.env.COACH_DAILY_LIMIT ?? '', 10) || 1)
+const PRO_DAILY_LIMIT = Math.max(1, parseInt(process.env.COACH_PRO_DAILY_LIMIT ?? '', 10) || 40)
 const DAY_TIME_ZONE = 'America/Denver'
 const TAGS = ['price', 'spouse', 'delay', 'diy', 'competitor', 'not_interested', 'no_problem', 'presenting_price', 'opener', 'close']
 
@@ -174,8 +177,12 @@ export async function POST(request: NextRequest) {
     personas?.find((p) => p.name.toLowerCase() === String(body?.coach ?? '').toLowerCase()) ?? personas?.[0]
   if (!persona) return NextResponse.json({ error: 'no_coach' }, { status: 404 })
 
-  // One question a day per rep (COACH_DAILY_LIMIT), checked before any tokens are spent
+  // Free reps: COACH_DAILY_LIMIT a day (default 1). Pro reps (any real company, or a solo Pro
+  // subscription): no stated limit, with a fair-use cap of COACH_PRO_DAILY_LIMIT (default 40).
+  // Checked before any tokens are spent.
   if (profile?.role !== 'super_admin') {
+    const pro = await isPro(user.id)
+    const limit = pro ? PRO_DAILY_LIMIT : DAILY_LIMIT
     const { count, error: countError } = await db
       .from('coach_messages')
       .select('id', { count: 'exact', head: true })
@@ -185,14 +192,16 @@ export async function POST(request: NextRequest) {
       console.error('Coach daily count failed:', countError)
       return NextResponse.json({ error: 'failed' }, { status: 500 })
     }
-    if ((count ?? 0) >= DAILY_LIMIT) {
-      const n = DAILY_LIMIT === 1 ? 'one question' : `${DAILY_LIMIT} questions`
+    if ((count ?? 0) >= limit) {
+      const n = limit === 1 ? 'one question' : `${limit} questions`
       return NextResponse.json({
-        reply:
-          `That's your ${n} for today. Go take what we talked about to the doors, ` +
-          `then come back tomorrow and ask me anything.`,
+        reply: pro
+          ? `That's ${n} today, which is plenty. Go take it to the doors and come back tomorrow.`
+          : `That's your ${n} for today on the free plan. Go take what we talked about to the doors, ` +
+            `then come back tomorrow. Pro reps can ask me as much as they want.`,
         clips: [],
         limited: true,
+        plan: pro ? 'pro' : 'free',
       })
     }
   }
