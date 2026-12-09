@@ -50,6 +50,27 @@ async function announce(service: SupabaseClient, ids: unknown) {
   }
 }
 
+/** Everyone in the caller's company who is wearing a punishment right now, by the name the leaderboard shows */
+async function shames(service: SupabaseClient, userId: string) {
+  try {
+    const { data: me } = await service.from('user_profiles').select('company_id').eq('id', userId).single()
+    if (!me?.company_id) return []
+    const { data: map } = await service.rpc('throwdown_shames', { p_company: me.company_id })
+    const ids = Object.keys((map as Record<string, { kind: string; by: string }>) ?? {}).filter((id) => id !== userId)
+    if (ids.length === 0) return []
+    const { data: reps } = await service.from('user_profiles').select('id, display_name, email').in('id', ids)
+    return (reps ?? []).map((r) => {
+      const name = String(r.display_name || '').trim() || String(r.email || '').split('@')[0] || 'Rep'
+      const parts = name.split(/\s+/)
+      const short = parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : name
+      return { name, short, kind: map[r.id].kind, by: String(map[r.id].by).split(/\s+/)[0] }
+    })
+  } catch (err) {
+    console.error('Throwdown shames failed', err)
+    return []
+  }
+}
+
 export async function POST(request: NextRequest) {
   const user = await userFromBearer(request)
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -61,7 +82,7 @@ export async function POST(request: NextRequest) {
     const { data, error } = await service.rpc('throwdown_state', { p_user: user.id })
     if (error) throw error
     await announce(service, data?.settled)
-    return NextResponse.json({ state: data })
+    return NextResponse.json({ state: { ...data, shames: await shames(service, user.id) } })
   }
   // The database raises the rule that was broken in plain words; anything else is ours to hide
   const refuse = (error: { code?: string; message: string }) => {
