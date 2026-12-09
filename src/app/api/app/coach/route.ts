@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { isPro } from '@/utils/solo/plan'
+import { createServiceRoleClient } from '@/utils/supabase/service-role'
 
 /**
  * Ask Marshall: the app's AI coach (slab-mobile src/services/coach.service.ts, set
@@ -182,7 +183,13 @@ export async function POST(request: NextRequest) {
   // Checked before any tokens are spent.
   if (profile?.role !== 'super_admin') {
     const pro = await isPro(user.id)
-    const limit = pro ? PRO_DAILY_LIMIT : DAILY_LIMIT
+    // A Free rep earns extra questions by watching ads (sql/pro-perks-and-ads-migration.sql); 0 until it runs
+    let bonus = 0
+    if (!pro) {
+      const { data: earned } = await createServiceRoleClient().rpc('ad_coach_bonus', { p_user: user.id })
+      bonus = typeof earned === 'number' ? earned : 0
+    }
+    const limit = pro ? PRO_DAILY_LIMIT : DAILY_LIMIT + bonus
     const { count, error: countError } = await db
       .from('coach_messages')
       .select('id', { count: 'exact', head: true })
@@ -194,14 +201,18 @@ export async function POST(request: NextRequest) {
     }
     if ((count ?? 0) >= limit) {
       const n = limit === 1 ? 'one question' : `${limit} questions`
+      // Free reps can watch up to 3 ads a day for one more question each
+      const adsLeft = pro ? 0 : Math.max(0, 3 - bonus)
       return NextResponse.json({
         reply: pro
           ? `That's ${n} today, which is plenty. Go take it to the doors and come back tomorrow.`
-          : `That's your ${n} for today on the free plan. Go take what we talked about to the doors, ` +
-            `then come back tomorrow. Pro reps can ask me as much as they want.`,
+          : `That's your ${n} for today on the free plan. ` +
+            (adsLeft > 0 ? `Watch a short ad and I'll take one more, or come back tomorrow. ` : `Go take what we talked about to the doors, then come back tomorrow. `) +
+            `Pro reps can ask me as much as they want.`,
         clips: [],
         limited: true,
         plan: pro ? 'pro' : 'free',
+        adsLeft,
       })
     }
   }
