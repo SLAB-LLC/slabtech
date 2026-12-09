@@ -12,6 +12,7 @@ export const ADMIN_NAV: [string, string][] = [
   ['/config', 'Config'],
   ['/purchase-inquiries', 'Inquiries'],
   ['/notifications', 'Notifications'],
+  ['/ads', 'Ads'],
   ['/security', 'Security'],
   ['/slot-orders', 'Slot Orders'],
 ]

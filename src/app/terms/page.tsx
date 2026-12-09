@@ -9,7 +9,7 @@ export default function TermsOfService() {
   return (
     <div className="max-w-4xl mx-auto px-6 py-12 prose prose-slate">
       <h1>Terms of Service</h1>
-      <p>Last updated: March 17, 2026</p>
+      <p>Last updated: December 8, 2026</p>
       <p>
         Please read these Terms of Service (&quot;Terms&quot;) carefully before using SLAB
         (&quot;the Service&quot;). By accessing or using the Service, you agree to be bound by these
@@ -156,6 +156,39 @@ export default function TermsOfService() {
         SLAB Training reserves the right to modify these Terms at any time. Updated Terms will be
         posted on this page with a revised &quot;Last updated&quot; date. Your continued use of the
         Service after changes are posted constitutes your acceptance of the revised Terms.
+      </p>
+
+      <h2>14. Paid Plans, Cancellation &amp; Refunds</h2>
+      <p>
+        <strong>SLAB Pro.</strong> Individuals can use the Service on a free plan or subscribe to
+        SLAB Pro for a monthly fee, shown at checkout. Payment is handled by our payment processor,
+        Stripe, on our website. Any sales tax that applies is added at checkout.
+      </p>
+      <p>
+        <strong>Free trial.</strong> The first time you subscribe, SLAB Pro may start with a free
+        trial. If you do not cancel before the trial ends, your payment method is charged the
+        monthly fee when it ends.
+      </p>
+      <p>
+        <strong>Renewal.</strong> SLAB Pro renews every month and your payment method is charged
+        each month until you cancel. If we change the price, we will tell you by email at least
+        30 days before the new price applies to you.
+      </p>
+      <p>
+        <strong>Cancelling.</strong> You can cancel at any time from your profile in the app
+        (&quot;Manage or cancel&quot;) or by emailing us. When you cancel, you keep SLAB Pro until
+        the end of the period you already paid for, and you are not charged again. Deleting your
+        account also cancels SLAB Pro.
+      </p>
+      <p>
+        <strong>Refunds.</strong> Payments are not refunded for partial months or for time you did
+        not use, except where the law requires it. If you were charged by mistake, or charged after
+        you cancelled, email us within 30 days of the charge and we will refund it.
+      </p>
+      <p>
+        <strong>Company plans.</strong> If you use the Service through your company, your
+        company&apos;s agreement with SLAB Training covers payment, and this section does not apply
+        to you.
       </p>
 
       <h2>Contact Us</h2>
