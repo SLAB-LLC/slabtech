@@ -120,4 +120,76 @@ $$;
 REVOKE ALL ON FUNCTION public.my_plan() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.my_plan() TO authenticated;
 
+-- ---------------------------------------------------------------------------
+-- The PRO chip on the leaderboard: which of these reps pay for Pro themselves.
+-- (Company reps are Pro through their company and don't carry the chip.)
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.pro_reps(p_ids UUID[])
+RETURNS SETOF UUID
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT s.user_id FROM user_subscriptions s
+  WHERE auth.uid() IS NOT NULL
+    AND s.user_id = ANY ((COALESCE(p_ids, '{}'::uuid[]))[1:500])
+    AND s.status IN ('trialing', 'active', 'past_due')
+$$;
+REVOKE ALL ON FUNCTION public.pro_reps(UUID[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.pro_reps(UUID[]) TO authenticated;
+
+-- The global board carries it inside the look, next to the Golden Door count and the company gear.
+-- (Same function as live on 2026-12-09, plus the one 'pro' line and its join.)
+CREATE OR REPLACE FUNCTION public.global_leaderboard(p_limit integer DEFAULT 50)
+RETURNS TABLE(rank bigint, name text, company_name text, total_xp integer, streak integer, look jsonb, is_me boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
+  WITH totals AS (
+    SELECT user_id, COALESCE(SUM(amount), 0)::INT AS total_xp
+    FROM xp_events
+    GROUP BY user_id
+  ),
+  ranked AS (
+    SELECT
+      RANK() OVER (ORDER BY COALESCE(t.total_xp, 0) DESC) AS rank,
+      up.id AS user_id,
+      CASE
+        WHEN COALESCE(NULLIF(trim(up.display_name), ''), '') = '' OR up.display_name LIKE '%@%'
+          THEN split_part(COALESCE(up.display_name, up.email, 'Rep'), '@', 1)
+        WHEN array_length(np.parts, 1) > 1
+          THEN np.parts[1] || ' ' || upper(left(np.parts[array_length(np.parts, 1)], 1)) || '.'
+        ELSE trim(up.display_name)
+      END AS name,
+      CASE WHEN c.slug = 'slab-internal' THEN NULL ELSE c.name END AS company_name,
+      COALESCE(t.total_xp, 0) AS total_xp,
+      COALESCE(us.current_streak, 0) AS streak,
+      COALESCE(ua.look, '{}'::jsonb)
+        || CASE WHEN COALESCE(ra.golden_doors, 0) > 0 THEN jsonb_build_object('goldenDoors', ra.golden_doors) ELSE '{}'::jsonb END
+        || CASE WHEN sub.user_id IS NOT NULL THEN jsonb_build_object('pro', true) ELSE '{}'::jsonb END
+        || jsonb_build_object('gear', gb.gear) AS look
+    FROM user_profiles up
+    CROSS JOIN LATERAL (SELECT regexp_split_to_array(trim(COALESCE(up.display_name, '')), '\s+') AS parts) np
+    LEFT JOIN totals t ON t.user_id = up.id
+    LEFT JOIN companies c ON c.id = up.company_id
+    LEFT JOIN user_streaks us ON us.user_id = up.id
+    LEFT JOIN user_avatars ua ON ua.user_id = up.id
+    LEFT JOIN rep_awards ra ON ra.user_id = up.id
+    LEFT JOIN user_subscriptions sub ON sub.user_id = up.id AND sub.status IN ('trialing', 'active', 'past_due')
+    LEFT JOIN company_app_config cac ON cac.company_id = c.id
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN c.id IS NULL OR c.slug = 'slab-internal'
+        THEN jsonb_build_object('name', 'SLAB', 'letters', 'SLAB', 'primary', '#F4711E', 'dark', '#1b1b20')
+        ELSE jsonb_build_object(
+          'name', COALESCE(cac.theme->'gear'->>'name', c.name),
+          'letters', upper(left(regexp_replace(COALESCE(cac.theme->'gear'->>'letters', cac.theme->'gear'->>'name', c.name), '[^A-Za-z0-9]', '', 'g'), 4)),
+          'primary', COALESCE(cac.theme->'gear'->>'primary', cac.theme->'colors'->>'accent', c.primary_color, '#F4711E'),
+          'dark', COALESCE(cac.theme->'gear'->>'dark', '#1b1b20'))
+        END AS gear
+    ) gb
+    WHERE up.is_active = true
+      AND (COALESCE(t.total_xp, 0) > 0 OR up.id = auth.uid())
+  )
+  SELECT rank, name, company_name, total_xp, streak, look, user_id = auth.uid() AS is_me
+  FROM ranked
+  WHERE auth.uid() IS NOT NULL
+    AND (rank <= LEAST(GREATEST(COALESCE(p_limit, 50), 1), 200) OR user_id = auth.uid())
+  ORDER BY rank, name;
+$function$;
+
 COMMIT;
