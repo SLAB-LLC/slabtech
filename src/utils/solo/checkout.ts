@@ -14,7 +14,8 @@ export class CheckoutError extends Error {
  * The webhook (api/billing/webhook) saves the result in user_subscriptions.
  */
 export async function proCheckoutUrl(user: { id: string; email: string }, origin: string): Promise<string> {
-  const price = process.env.STRIPE_PRICE_PRO
+  // SLAB Pro, $20/mo (live mode). STRIPE_PRICE_PRO overrides it, e.g. for a test-mode price.
+  const price = process.env.STRIPE_PRICE_PRO || 'price_1UkZoxHbnln68isJT6LPJRN0'
   if (!price) throw new CheckoutError('Pro is not on sale yet', 503)
 
   const service = createServiceRoleClient()
