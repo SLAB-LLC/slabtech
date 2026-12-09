@@ -11,8 +11,8 @@
 --   * his wardrobe free in the locker: tee over hoodie, sand tee, sky knit polo, paisley shirt, dark green
 --     backwards cap, purple head scarf, charcoal pants, pearl necklace, wraparound shades, a lit cigar
 --   * a green street sign at the top of the Lab: Kornfeld St crossing Slab Ave
---   * the coach is Zak: his pixel rep in his own gear (cap, paisley, pearls) drawn as a talking portrait sheet,
---     public/brands/zak/coach-sheet.png and coach.png. Until his own pitches are tagged he answers from
+--   * the coach is Zak: his hand-drawn portrait (curly hair, navy hood, white hoodie) as an 8-frame talking sheet,
+--     public/brands/zak/coach-sheet.png and coach.png. His Vault card shows the same portrait, tagged "2x Golden Door Winner". Until his own pitches are tagged he answers from
 --     Marshall's material, like Cade's app.
 --
 -- Afterwards: move Zak's SLAB login (and anyone else's) into this company on the website.
