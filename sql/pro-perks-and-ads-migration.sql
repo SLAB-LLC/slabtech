@@ -143,7 +143,10 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN RAISE EXCEPTION 'Sign in again'; END IF;
   IF p_kind NOT IN ('coach', 'spin') THEN RAISE EXCEPTION 'Unknown reward'; END IF;
-  IF user_is_pro(v_uid) THEN RAISE EXCEPTION 'Pro reps don''t need ads'; END IF;
+  -- (SLAB admins are let through so they can test what a Free rep gets)
+  IF user_is_pro(v_uid) AND NOT EXISTS (SELECT 1 FROM user_profiles WHERE id = v_uid AND role = 'super_admin') THEN
+    RAISE EXCEPTION 'Pro reps don''t need ads';
+  END IF;
   v_cap := CASE p_kind WHEN 'coach' THEN 3 ELSE 2 END;
   -- one at a time, so two taps can't both squeeze under the cap
   PERFORM pg_advisory_xact_lock(hashtext('ad_reward:' || v_uid::text));
