@@ -3,9 +3,9 @@ import { Resend } from 'resend'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
 import { sendPush } from '@/utils/push'
 import { REPORT_TZ } from '@/utils/reports/monthlyReport'
+import { resendFrom } from '@/utils/email/from'
 
 export const maxDuration = 60
-const DEFAULT_FROM = 'SLAB <noreply@slabtraining.com>'
 
 interface Row {
   company_id: string
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
   const day = (iso: string | null) =>
     iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: REPORT_TZ }) : 'Never'
   const resend = new Resend(apiKey)
-  const from = process.env.RESEND_FROM || DEFAULT_FROM
+  const from = resendFrom()
   let emails = 0
   let pushes = 0
   const failed: string[] = []

@@ -4,8 +4,8 @@ import { createClient } from '@/utils/supabase/server'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
 import { canManageCompany } from '@/utils/users/roles'
 import { makeSignInToken } from '@/utils/nudges/signInLink'
+import { resendFrom } from '@/utils/email/from'
 
-const DEFAULT_FROM = 'SLAB <noreply@slabtraining.com>'
 const RESEND_AFTER_MS = 3 * 86400000 // don't email the same person more than once every 3 days
 
 interface Pending {
@@ -87,7 +87,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   <p style="margin:18px 0 0;font-size:12px;color:#888">This link works once and expires in 21 days. If you already know your password, just open the SLAB app and sign in.</p>
 </div>`
     return {
-      from: process.env.RESEND_FROM || DEFAULT_FROM,
+      from: resendFrom(),
       to: [p.email],
       subject: `Your ${company.name} SLAB account is ready`,
       html,

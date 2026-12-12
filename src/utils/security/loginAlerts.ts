@@ -12,9 +12,9 @@
  */
 import { Resend } from 'resend'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { resendFrom } from '@/utils/email/from'
 
 const DEFAULT_TO = 'duncan@slabtraining.com'
-const DEFAULT_FROM = 'SLAB <noreply@slabtraining.com>'
 
 function esc(value: unknown): string {
   return String(value ?? '')
@@ -95,7 +95,7 @@ export async function sendLoginSharingAlerts(service: SupabaseClient, onlyUserId
 
     try {
       const { error: sendError } = await resend.emails.send({
-        from: process.env.RESEND_FROM ?? DEFAULT_FROM,
+        from: resendFrom(),
         to,
         subject: `SLAB security: possible login sharing (${who}${company ? `, ${company}` : ''})`,
         html,
