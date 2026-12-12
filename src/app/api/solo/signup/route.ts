@@ -20,6 +20,8 @@ import { resendFrom } from '@/utils/email/from'
 
 const PER_IP_HOUR = 5
 const PER_EMAIL_DAY = 3
+// The SLAB logo across the top of every sign-up email (public/email/slab-logo.png, on its own dark band)
+const EMAIL_LOGO = `<div style="background:#0b0b0d;padding:18px 24px;text-align:center"><img src="https://www.slabtraining.com/email/slab-logo.png" width="170" alt="SLAB" style="display:inline-block;width:170px;height:auto;border:0"></div>`
 const INDUSTRIES = ['pest', 'solar', 'fiber', 'roofing', 'alarms']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
@@ -128,11 +130,14 @@ export async function POST(request: NextRequest) {
           from: resendFrom(),
           to: [email],
           subject: `${code} is your SLAB code`,
-          html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">
+          html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;color:#111">
+${EMAIL_LOGO}
+<div style="padding:24px">
 <h1 style="font-size:22px;margin:0 0 12px">You're almost in, ${first}.</h1>
 <p style="font-size:15px;line-height:1.5">Type this code into the SLAB app:</p>
 <p style="margin:20px 0;font-size:34px;font-weight:bold;letter-spacing:8px;color:#F4711E">${code}</p>
 <p style="font-size:13px;color:#666;line-height:1.5">The code works for ${SIGNUP_CODE_MINUTES} minutes. If you didn't make a SLAB account, ignore this email.</p>
+</div>
 </div>`,
           text: `You're almost in, ${displayName.split(' ')[0]}.\n\nYour SLAB code: ${code}\n\nType it into the SLAB app. It works for ${SIGNUP_CODE_MINUTES} minutes. If you didn't make a SLAB account, ignore this email.`,
         })
@@ -152,11 +157,14 @@ export async function POST(request: NextRequest) {
     from: resendFrom(),
     to: [email],
     subject: 'Confirm your SLAB account',
-    html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">
+    html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;color:#111">
+${EMAIL_LOGO}
+<div style="padding:24px">
 <h1 style="font-size:22px;margin:0 0 12px">You're almost in, ${first}.</h1>
 <p style="font-size:15px;line-height:1.5">Tap the button to confirm your email. Then open the SLAB app and sign in.</p>
 <p style="margin:24px 0"><a href="${link}" style="background:#F4711E;color:#111;font-weight:bold;text-decoration:none;padding:12px 20px;border-radius:6px;display:inline-block">Confirm my email</a></p>
 <p style="font-size:13px;color:#666;line-height:1.5">This link works for 3 days. If you didn't make a SLAB account, ignore this email.</p>
+</div>
 </div>`,
     text: `You're almost in, ${displayName.split(' ')[0]}.\n\nConfirm your email: ${link}\n\nThen open the SLAB app and sign in. This link works for 3 days. If you didn't make a SLAB account, ignore this email.`,
   })
