@@ -1,6 +1,6 @@
 import { createClient as createAnonClient } from '@supabase/supabase-js'
 import type { NextRequest } from 'next/server'
-import { createHmac, timingSafeEqual } from 'crypto'
+import { createHmac, randomInt, timingSafeEqual } from 'crypto'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
 
 /**
@@ -63,4 +63,26 @@ export function readConfirmToken(token: string): { userId: string } | null {
   const at = Number(ms)
   if (!userId || !Number.isFinite(at) || Date.now() - at > CONFIRM_MAX_AGE_MS) return null
   return { userId }
+}
+
+// --- 6-digit email codes for sign-up inside the app ---------------------------------------
+// The app can't open an email link, so it asks for a code instead. Only a hash of the code is
+// kept, in the account's app metadata (server-only), with an expiry and a count of wrong tries.
+export const SIGNUP_CODE_MINUTES = 30
+export const SIGNUP_CODE_MAX_TRIES = 5
+export type SignupCode = { hash: string; exp: number; tries: number }
+
+export function hashSignupCode(userId: string, code: string): string {
+  return createHmac('sha256', secret()).update(`solo-code:${userId}:${code}`).digest('base64url')
+}
+
+export function newSignupCode(userId: string): { code: string; stored: SignupCode } {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0')
+  return { code, stored: { hash: hashSignupCode(userId, code), exp: Date.now() + SIGNUP_CODE_MINUTES * 60_000, tries: 0 } }
+}
+
+export function signupCodeMatches(userId: string, code: string, stored: SignupCode): boolean {
+  const expected = Buffer.from(stored.hash)
+  const given = Buffer.from(hashSignupCode(userId, code))
+  return expected.length === given.length && timingSafeEqual(expected, given)
 }
