@@ -1,7 +1,8 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { createClient, SupabaseClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import { isPro } from '@/utils/solo/plan'
+import { CHAD_DAILY_LIMIT, CHAD_NAME, CHAD_SYSTEM, chadExcuse, isChad } from '@/utils/solo/chad'
+import { isPro, SOLO_COMPANY_SLUG } from '@/utils/solo/plan'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
 
 /**
@@ -23,6 +24,12 @@ import { createServiceRoleClient } from '@/utils/supabase/service-role'
  * route answers 200 { reply: <come back tomorrow>, clips: [], limited: true } before calling
  * Claude, so no tokens are spent and every app version shows it as a normal chat bubble.
  * SLAB super admins are not limited.
+ *
+ * Chad GeePT (src/utils/solo/chad.ts) is the Free plan's coach for reps with no company. The app asks
+ * for him by name (coach: 'Chad'); once CHAD_FOR_FREE is on, a Free solo rep gets him whoever they
+ * ask for, and Marshall is for Pro. Chad answers CHAD_DAILY_LIMIT questions a day (default 3, plus
+ * the ad bonus), from a short set of basics with no search of anyone's doors, then makes an excuse
+ * and points to Pro. His rows in coach_messages have no persona_id.
  */
 
 export const maxDuration = 60
@@ -37,6 +44,9 @@ const LINK_SECONDS = 12 * 3600
 const DAILY_LIMIT = Math.max(1, parseInt(process.env.COACH_DAILY_LIMIT ?? '', 10) || 1)
 const PRO_DAILY_LIMIT = Math.max(1, parseInt(process.env.COACH_PRO_DAILY_LIMIT ?? '', 10) || 40)
 const DAY_TIME_ZONE = 'America/Denver'
+// Launch switch, flipped with PLANS_LIVE in slab-mobile src/game/boot.ts: until then a Free solo rep
+// on an app that doesn't know Chad keeps Ask Marshall at one question a day
+const CHAD_FOR_FREE = false
 const TAGS = ['price', 'spouse', 'delay', 'diy', 'competitor', 'not_interested', 'no_problem', 'presenting_price', 'opener', 'close']
 
 const SEARCH_TOOL: Anthropic.Tool = {
@@ -147,6 +157,70 @@ async function search(db: SupabaseClient, persona: string, input: unknown): Prom
   return { text, found }
 }
 
+/** Chad's turn: the daily limit first (no tokens spent past it), then one short answer from his basics */
+async function chad(
+  db: SupabaseClient,
+  userId: string,
+  companyId: string | null,
+  clean: Anthropic.MessageParam[],
+  question: string,
+  admin: boolean,
+  pro: boolean,
+) {
+  if (!admin) {
+    let bonus = 0
+    if (!pro) {
+      const { data: earned } = await createServiceRoleClient().rpc('ad_coach_bonus', { p_user: userId })
+      bonus = typeof earned === 'number' ? earned : 0
+    }
+    const limit = pro ? PRO_DAILY_LIMIT : CHAD_DAILY_LIMIT + bonus
+    const { count, error } = await db
+      .from('coach_messages')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .is('persona_id', null)
+      .gte('created_at', startOfDay())
+    if (error) {
+      console.error('Chad daily count failed:', error)
+      return NextResponse.json({ error: 'failed' }, { status: 500 })
+    }
+    if ((count ?? 0) >= limit) {
+      const adsLeft = pro ? 0 : Math.max(0, 3 - bonus)
+      return NextResponse.json({ reply: chadExcuse(adsLeft), clips: [], limited: true, plan: pro ? 'pro' : 'free', adsLeft, coach: CHAD_NAME })
+    }
+  }
+  let reply = ''
+  try {
+    const res = await new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 40 * 1000, maxRetries: 1 }).messages.create({
+      model: MODEL,
+      max_tokens: 2000,
+      system: [{ type: 'text', text: CHAD_SYSTEM, cache_control: { type: 'ephemeral' } }],
+      // Chad's short memory: the last few turns are plenty
+      messages: clean.slice(-8).filter((m, i, all) => i > 0 || m.role === 'user' || all.length === 1),
+      ...({ output_config: { effort: 'low' } } as object),
+    })
+    reply =
+      res.stop_reason === 'refusal'
+        ? "Can't help with that one, bro."
+        : res.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
+  } catch (err) {
+    if (err instanceof Anthropic.RateLimitError) return NextResponse.json({ error: 'rate_limited' }, { status: 429 })
+    console.error('Chad call failed:', err)
+    return NextResponse.json({ error: 'failed' }, { status: 500 })
+  }
+  reply = reply.replace(/\*\*(.+?)\*\*/g, '$1').replace(/[ \t]+\n/g, '\n').trim()
+  if (!reply) return NextResponse.json({ error: 'failed' }, { status: 500 })
+  await db.from('coach_messages').insert({
+    user_id: userId,
+    company_id: companyId,
+    persona_id: null,
+    question: question.slice(0, MAX_CHARS),
+    answer: reply,
+    clip_ids: [],
+  })
+  return NextResponse.json({ reply, clips: [], coach: CHAD_NAME })
+}
+
 export async function POST(request: NextRequest) {
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
   if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -171,6 +245,21 @@ export async function POST(request: NextRequest) {
 
   const { data: profile } = await db.from('user_profiles').select('company_id, role').eq('id', user.id).single()
   const companyId = profile?.company_id
+  const admin = profile?.role === 'super_admin'
+
+  // Chad: reps with no company only (and SLAB admins, to test him)
+  const wantsChad = isChad(body?.coach)
+  if (wantsChad || CHAD_FOR_FREE) {
+    const service = createServiceRoleClient()
+    const { data: co } = companyId
+      ? await service.from('companies').select('slug').eq('id', companyId).maybeSingle()
+      : { data: null }
+    const solo = !companyId || co?.slug === SOLO_COMPANY_SLUG
+    const pro = admin || !solo || (await isPro(user.id))
+    if ((wantsChad && (solo || admin)) || (solo && !pro)) {
+      return chad(db, user.id, companyId ?? null, clean, String(messages[messages.length - 1].content ?? ''), admin, pro)
+    }
+  }
   // A rep gets their company's coach; SLAB admins sit outside the companies and can try any of them
   const personaQuery = db.from('coach_personas').select('id, name, style, company_id')
   const { data: personas } = await (profile?.role === 'super_admin' ? personaQuery : personaQuery.eq('company_id', companyId))
