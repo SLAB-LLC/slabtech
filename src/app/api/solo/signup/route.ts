@@ -57,7 +57,9 @@ export async function POST(request: NextRequest) {
   if ((byIp ?? 0) >= PER_IP_HOUR || (byEmail ?? 0) >= PER_EMAIL_DAY) {
     return NextResponse.json({ error: 'Too many tries. Wait a bit and try again.' }, { status: 429 })
   }
-  await service.from('solo_signup_attempts').insert({ ip, email })
+  const { data: attempt } = await service.from('solo_signup_attempts').insert({ ip, email }).select('id').maybeSingle()
+  // A try that failed on our side (the email would not send) does not count against the rep
+  const forgetAttempt = async () => { if (attempt?.id) await service.from('solo_signup_attempts').delete().eq('id', attempt.id) }
 
   const { data: company } = await service.from('companies').select('id').eq('slug', SOLO_COMPANY_SLUG).single()
   if (!company) {
@@ -135,6 +137,10 @@ export async function POST(request: NextRequest) {
         })
     if (codeMailError) {
       console.error('Solo sign-up: code email failed', codeMailError)
+      // Keep the reason on the account (server-only) so a failed send can be diagnosed
+      const reason = String((codeMailError as { message?: string })?.message || codeMailError).slice(0, 300)
+      await service.auth.admin.updateUserById(userId, { app_metadata: { signup_mail_error: reason } }).then(() => {}, () => {})
+      await forgetAttempt()
       return NextResponse.json({ error: 'We could not send your code. Try again.' }, { status: 502 })
     }
     return NextResponse.json({ ok: true, via: 'code' })
@@ -157,6 +163,7 @@ export async function POST(request: NextRequest) {
     // Without the email the account could never be confirmed, so take it back and let them retry
     await service.auth.admin.deleteUser(userId).catch(() => {})
     console.error('Solo sign-up: confirmation email failed', mailError)
+    await forgetAttempt()
     return NextResponse.json({ error: 'We could not send the confirmation email. Try again.' }, { status: 502 })
   }
 
