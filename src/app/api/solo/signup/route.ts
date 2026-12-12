@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
 import { SIGNUP_CODE_MINUTES, SOLO_COMPANY_SLUG, makeConfirmToken, newSignupCode, siteOrigin } from '@/utils/solo/plan'
+import { resendFrom } from '@/utils/email/from'
 
 /**
  * POST /api/solo/signup { email, password, displayName, via?, industry? }
@@ -124,7 +125,7 @@ export async function POST(request: NextRequest) {
     const { error: codeMailError } = codeError
       ? { error: codeError }
       : await new Resend(apiKey).emails.send({
-          from: process.env.RESEND_FROM || 'SLAB <noreply@slabtraining.com>',
+          from: resendFrom(),
           to: [email],
           subject: `${code} is your SLAB code`,
           html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">
@@ -148,7 +149,7 @@ export async function POST(request: NextRequest) {
 
   const link = `${siteOrigin(request)}/join/confirm/${makeConfirmToken(userId)}`
   const { error: mailError } = await new Resend(apiKey).emails.send({
-    from: process.env.RESEND_FROM || 'SLAB <noreply@slabtraining.com>',
+    from: resendFrom(),
     to: [email],
     subject: 'Confirm your SLAB account',
     html: `<div style="font-family:Arial,Helvetica,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#111">

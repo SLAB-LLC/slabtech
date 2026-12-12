@@ -11,9 +11,9 @@ import {
   daysBetween, fetchUsageReport, perDay, summarize as summarizeTotals, totalsByUser, userStatus,
   type Totals,
 } from '@/components/usage/usageData'
+import { resendFrom } from '@/utils/email/from'
 
 export const REPORT_TZ = 'America/Denver'
-const DEFAULT_FROM = 'SLAB <noreply@slabtraining.com>'
 
 export interface ReportUser {
   name: string
@@ -308,7 +308,7 @@ export async function emailMonthlyReport(r: MonthlyReport, to: string[]): Promis
 
   const resend = new Resend(apiKey)
   const { error } = await resend.emails.send({
-    from: process.env.RESEND_FROM || DEFAULT_FROM,
+    from: resendFrom(),
     to,
     subject: `${r.company.name} SLAB engagement report: ${label}`,
     html,

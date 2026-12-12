@@ -13,9 +13,9 @@
  */
 
 import { Resend } from 'resend'
+import { resendFrom } from '@/utils/email/from'
 
 const DEFAULT_TO = 'duncan@slabtraining.com'
-const DEFAULT_FROM = 'SLAB <noreply@slabtraining.com>'
 
 export interface InquiryNotification {
   id: string
@@ -145,7 +145,7 @@ export async function sendInquiryNotification(inq: InquiryNotification): Promise
   try {
     const { subject, html } = renderInquiryEmail(inq, adminUrl)
     const { error } = await new Resend(apiKey).emails.send({
-      from: process.env.RESEND_FROM ?? DEFAULT_FROM,
+      from: resendFrom(),
       to,
       // so hitting reply in the inbox goes straight back to the applicant
       replyTo: inq.email,
