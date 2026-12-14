@@ -4,6 +4,9 @@
   behind an embed made straight from it and refuses to play (error 153, "watch on YouTube"). The app loads
   this page in its place: the player is embedded from slabtraining.com, which YouTube accepts.
   Usage: /yt.html?v=VIDEO_ID (&autoplay=1)
+  &lock=1: a video the rep must watch through (slab-mobile tools/game/basics.js). YouTube's controls are hidden,
+  a tap plays or pauses, scrubbing ahead is pulled back, and progress is posted to the page that embeds this one:
+  { slabYt:1, t, max, d, ended } (seconds; max = furthest point reached by playing).
 -->
 <html lang="en">
 <head>
@@ -13,8 +16,12 @@
 <title>SLAB video</title>
 <style>
   html, body { margin:0; height:100%; background:#000; overflow:hidden; }
-  iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  iframe, #p { position:absolute; inset:0; width:100%; height:100%; border:0; }
   p { color:#bbb; font:14px/1.4 system-ui, sans-serif; text-align:center; margin-top:40vh; }
+  #tap { position:absolute; inset:0; z-index:2; display:flex; align-items:center; justify-content:center; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  #tap span { display:none; width:64px; height:64px; border-radius:50%; background:rgba(0,0,0,.6); }
+  #tap span::after { content:''; display:block; margin:20px 0 0 25px; border-style:solid; border-width:12px 0 12px 20px; border-color:transparent transparent transparent #fff; }
+  #tap.paused span { display:block; }
 </style>
 </head>
 <body>
@@ -23,15 +30,54 @@
     var q = new URLSearchParams(location.search);
     var id = q.get('v') || '';
     if (!/^[\w-]{6,20}$/.test(id)) { document.body.innerHTML = '<p>This video isn\'t available.</p>'; return; }
-    var src = 'https://www.youtube.com/embed/' + id + '?playsinline=1&rel=0&modestbranding=1' +
-      (q.get('autoplay') === '1' ? '&autoplay=1' : '') + '&origin=' + encodeURIComponent(location.origin);
-    var f = document.createElement('iframe');
-    f.src = src;
-    f.title = 'Video';
-    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    f.allowFullscreen = true;
-    f.referrerPolicy = 'strict-origin-when-cross-origin';
-    document.body.appendChild(f);
+    var autoplay = q.get('autoplay') === '1';
+    if (q.get('lock') !== '1') {
+      var src = 'https://www.youtube.com/embed/' + id + '?playsinline=1&rel=0&modestbranding=1' +
+        (autoplay ? '&autoplay=1' : '') + '&origin=' + encodeURIComponent(location.origin);
+      var f = document.createElement('iframe');
+      f.src = src;
+      f.title = 'Video';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
+      document.body.appendChild(f);
+      return;
+    }
+    // ---- locked: watch it all the way through ----
+    document.body.innerHTML = '<div id="p"></div><div id="tap" class="paused" aria-label="Play or pause"><span></span></div>';
+    var player = null, max = 0, ended = false, tap = document.getElementById('tap');
+    var post = function () {
+      if (!player || !player.getDuration) return;
+      var d = player.getDuration() || 0, t = player.getCurrentTime() || 0;
+      try { parent.postMessage({ slabYt: 1, t: t, max: max, d: d, ended: ended }, '*'); } catch (e) {}
+    };
+    var check = function () {
+      if (!player || !player.getCurrentTime) return;
+      var t = player.getCurrentTime() || 0, d = player.getDuration() || 0;
+      if (t > max + 2.5) { player.seekTo(max, true); return; }   // no skipping ahead
+      if (t > max) max = t;
+      if (!ended && d > 0 && max >= d - 3) ended = true;
+      post();
+    };
+    window.onYouTubeIframeAPIReady = function () {
+      player = new YT.Player('p', {
+        videoId: id,
+        playerVars: { controls: 0, disablekb: 1, fs: 0, playsinline: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, autoplay: autoplay ? 1 : 0, origin: location.origin },
+        events: {
+          onReady: function () { if (autoplay) player.playVideo(); post(); },
+          onStateChange: function (e) {
+            tap.className = e.data === 1 ? '' : 'paused';
+            if (e.data === 0) { if (max >= (player.getDuration() || 0) - 3) ended = true; post(); }
+          }
+        }
+      });
+      setInterval(check, 500);
+    };
+    tap.addEventListener('click', function () {
+      if (!player || !player.getPlayerState) return;
+      if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+    });
+    var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
   })();
 </script>
 </body>
