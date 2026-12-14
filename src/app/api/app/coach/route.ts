@@ -247,7 +247,8 @@ export async function POST(request: NextRequest) {
   const companyId = profile?.company_id
   const admin = profile?.role === 'super_admin'
 
-  // Chad: reps with no company only (and SLAB admins, to test him)
+  // Chad: reps with no company only. A SLAB admin can test him from SLAB Internal, but an admin
+  // looking at a company (switched into it) gets that company's coach, like its reps do.
   const wantsChad = isChad(body?.coach)
   if (wantsChad || CHAD_FOR_FREE) {
     const service = createServiceRoleClient()
@@ -256,7 +257,7 @@ export async function POST(request: NextRequest) {
       : { data: null }
     const solo = !companyId || co?.slug === SOLO_COMPANY_SLUG
     const pro = admin || !solo || (await isPro(user.id))
-    if ((wantsChad && (solo || admin)) || (solo && !pro)) {
+    if ((wantsChad && solo) || (solo && !pro)) {
       return chad(db, user.id, companyId ?? null, clean, String(messages[messages.length - 1].content ?? ''), admin, pro)
     }
   }
