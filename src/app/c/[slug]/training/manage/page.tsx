@@ -4,12 +4,13 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { driveFileId, driveThumbnailUrl } from '@/utils/driveVideo'
 
 interface Video {
   id: string
   title: string
   description: string | null
-  video_type: 'youtube' | 'upload'
+  video_type: 'youtube' | 'upload' | 'drive'
   youtube_url: string | null
   storage_path: string | null
   thumbnail_url: string | null
@@ -35,7 +36,7 @@ export default function ManageTrainingPage() {
 
   // Video form state
   const [showVideoModal, setShowVideoModal] = useState(false)
-  const [videoType, setVideoType] = useState<'youtube' | 'upload'>('youtube')
+  const [videoType, setVideoType] = useState<'youtube' | 'upload' | 'drive'>('youtube')
   const [videoTitle, setVideoTitle] = useState('')
   const [videoDescription, setVideoDescription] = useState('')
   const [youtubeUrl, setYoutubeUrl] = useState('')
@@ -166,6 +167,11 @@ export default function ManageTrainingPage() {
       return
     }
 
+    if (videoType === 'drive' && !driveFileId(youtubeUrl)) {
+      setMessage({ type: 'error', text: 'Paste the video\'s Google Drive share link' })
+      return
+    }
+
     if (videoType === 'upload' && !uploadFile) {
       setMessage({ type: 'error', text: 'Please select a video file' })
       return
@@ -232,6 +238,8 @@ export default function ManageTrainingPage() {
             thumbnailUrl = signedUrlData.thumbnailPublicUrl
           }
         }
+      } else if (videoType === 'drive') {
+        thumbnailUrl = driveThumbnailUrl(youtubeUrl)
       } else {
         // YouTube video - extract thumbnail
         thumbnailUrl = extractYouTubeThumbnail(youtubeUrl)
@@ -246,7 +254,7 @@ export default function ManageTrainingPage() {
           title: videoTitle,
           description: videoDescription || null,
           video_type: videoType,
-          youtube_url: videoType === 'youtube' ? youtubeUrl : null,
+          youtube_url: videoType === 'youtube' || videoType === 'drive' ? youtubeUrl : null,
           storage_path: storagePath,
           thumbnail_url: thumbnailUrl,
         }),
@@ -424,7 +432,7 @@ export default function ManageTrainingPage() {
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <h3 className="text-white font-medium text-lg">{video.title}</h3>
                     <span className="text-xs bg-gray-700 text-gray-300 px-2 py-1 rounded shrink-0">
-                      {video.video_type === 'youtube' ? 'YouTube' : 'Upload'}
+                      {video.video_type === 'youtube' ? 'YouTube' : video.video_type === 'drive' ? 'Google Drive' : 'Upload'}
                     </span>
                   </div>
                   {video.description && (
@@ -538,6 +546,17 @@ export default function ManageTrainingPage() {
                   />
                   Upload File
                 </label>
+                <label className="flex items-center text-white cursor-pointer">
+                  <input
+                    type="radio"
+                    name="videoType"
+                    value="drive"
+                    checked={videoType === 'drive'}
+                    onChange={() => setVideoType('drive')}
+                    className="mr-2"
+                  />
+                  Google Drive
+                </label>
               </div>
             </div>
 
@@ -562,7 +581,22 @@ export default function ManageTrainingPage() {
               />
             </div>
 
-            {videoType === 'youtube' ? (
+            {videoType === 'drive' ? (
+              <div className="mb-4">
+                <label className="block text-gray-300 mb-2">Google Drive link *</label>
+                <input
+                  type="url"
+                  value={youtubeUrl || ''}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  className="w-full bg-gray-700 text-white px-4 py-2 rounded"
+                  placeholder="https://drive.google.com/file/d/.../view"
+                />
+                <p className="text-gray-400 text-sm mt-2">
+                  In Drive, set the video&apos;s sharing to &quot;Anyone with the link&quot; (Viewer), then copy the link here.
+                  Reps can&apos;t play it otherwise.
+                </p>
+              </div>
+            ) : videoType === 'youtube' ? (
               <div className="mb-4">
                 <label className="block text-gray-300 mb-2">YouTube URL *</label>
                 <input

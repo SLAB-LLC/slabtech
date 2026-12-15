@@ -10,7 +10,7 @@ interface Video {
   title: string
   description: string | null
   thumbnail_url: string | null
-  video_type: 'youtube' | 'upload'
+  video_type: 'youtube' | 'upload' | 'drive'
   position?: number
 }
 
