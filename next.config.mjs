@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
+// Other sites can't put SLAB pages in a frame (stops click-jacking a signed-in rep). One exception: /yt.html,
+// the app's YouTube player page, is framed by the app's own game screen (a local file, so not same-origin).
+// It has no session or forms, only a YouTube embed.
+const frameHeader = { key: 'X-Frame-Options', value: 'SAMEORIGIN' };
 const securityHeaders = [
-  // Other sites can't put SLAB pages in a frame (stops click-jacking a signed-in rep)
-  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000' },
@@ -11,7 +13,11 @@ const securityHeaders = [
 const nextConfig = {
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      { source: '/', headers: [frameHeader] },
+      { source: '/:path((?!yt\\.html$).+)', headers: [frameHeader] },
+    ];
   },
   // The homepage is a static page (public/home/index.html: the click-through story,
   // the generic app demo in public/home/demo/app.html, the form, the wall).
