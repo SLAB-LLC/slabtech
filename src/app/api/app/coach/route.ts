@@ -12,10 +12,12 @@ import { createServiceRoleClient } from '@/utils/supabase/service-role'
  *
  * POST { coach: 'Marshall', messages: { role: 'user' | 'assistant', content: string }[] }
  *   with the rep's Supabase access token
- *   -> { reply, clips: [{ id, title, outcome, tag, st, en, url, prefix, door }] }
+ *   -> { reply, clips: [{ id, title, outcome, tag, st, en, url, prefix, door }], lessons: [{ videoId, title, st }] }
  *      reply is plain text; clips are the moments of his doors the reply drew on, with a
  *      signed link to the door's audio (play from st to en seconds) and where the full pitch
  *      is in the Vault (the day's vault_days.audio_prefix and the door's number)
+ *      lessons are the Lab lessons the reply drew on (sql/coach-lessons-migration.sql): one per lesson video,
+ *      with the second it starts at, in the order cited
  *   or { error: code } where code is 'no_coach' | 'rate_limited' | 'failed'
  *
  * Daily limit: a Free rep gets COACH_DAILY_LIMIT questions per day (env var, default 1); a Pro rep
@@ -74,6 +76,51 @@ const SEARCH_TOOL: Anthropic.Tool = {
   },
 }
 
+const LESSON_TOOL: Anthropic.Tool = {
+  name: 'search_lessons',
+  description:
+    'Search the lessons in your Lab course (the training videos reps take in the app) for what you teach about ' +
+    'something. Use it first for any sales question: openers, objections, pricing talk, closing, mindset, area ' +
+    'management, switchovers, completing the sale. Returns transcript passages from the lessons, each with a lesson id.',
+  input_schema: {
+    type: 'object',
+    properties: {
+      query: { type: 'string', description: "words likely said in the lesson, e.g. 'spouse talk to my wife isolate'" },
+    },
+    required: ['query'],
+    additionalProperties: false,
+  },
+}
+
+interface Passage {
+  id: number
+  video_id: string
+  lesson_title: string
+  seq: number
+  text: string
+  st: number
+  en: number
+}
+
+/** m:ss or h:mm:ss for a second count */
+const stamp = (sec: number) => {
+  const t = Math.max(0, Math.floor(Number(sec) || 0))
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = String(t % 60).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
+}
+
+async function searchLessons(db: SupabaseClient, company: string, input: unknown): Promise<{ text: string; found: Passage[] }> {
+  const q = (input as { query?: unknown })?.query
+  if (typeof q !== 'string') return { text: 'Invalid search: give a query string.', found: [] }
+  const { data, error } = await db.rpc('coach_lesson_search', { p_company: company, p_query: q, p_limit: TOP })
+  if (error || !data?.length) return { text: 'No lesson passages found.', found: [] }
+  const found = data as Passage[]
+  return {
+    found,
+    text: found.map((p) => `[lesson:${p.id}] ${p.lesson_title} (at ${stamp(p.st)})\n${p.text.slice(0, 2500)}`).join('\n\n'),
+  }
+}
+
 interface Moment {
   id: number
   tag: string
@@ -87,7 +134,7 @@ interface Moment {
   audio_path: string | null
 }
 
-function systemPrompt(name: string, style: string, playbook: { topic: string; question: string; answer: string }[]) {
+function systemPrompt(name: string, style: string, playbook: { topic: string; question: string; answer: string }[], lessons: boolean) {
   const book =
     playbook
       .filter((e) => e.answer.trim())
@@ -97,7 +144,8 @@ function systemPrompt(name: string, style: string, playbook: { topic: string; qu
 for advice through the SLAB app. Answer as ${name}, in first person, the way you actually talk.
 
 How you answer:
-- Sales advice (openers, objections, pricing talk, closing, mindset at the door) comes first from your sales script and your training in the playbook below. Teach that method in its steps and word tracks. Then search your sold doors with search_my_pitches and add one or two moments as real examples the rep can listen to. Only doors you sold count, so don't teach what you do to get off a door that isn't going anywhere (handing out your number, "I'll swing back"): that's not how you close. Don't add generic sales advice; if neither your training nor your doors cover something, say so and give your honest take briefly. Dollar amounts in the script show how to pitch; they aren't rules on what a rep may sell at.
+${lessons ? `- Your Lab course is the lessons reps take in the app, and it's your own training. For any sales question, search it first with search_lessons and teach what the lessons say, in their steps and word tracks, before anything else. Put the lesson tag right after the point it backs up, like [lesson:123], so the rep sees which lesson to rewatch. Only cite a lesson for what its passage actually says; at most two lesson tags per answer. If the lessons don't cover it, go on to your script and your doors.
+` : ''}- Sales advice (openers, objections, pricing talk, closing, mindset at the door) comes first from your sales script and your training in the playbook below. Teach that method in its steps and word tracks. Then search your sold doors with search_my_pitches and add one or two moments as real examples the rep can listen to. Only doors you sold count, so don't teach what you do to get off a door that isn't going anywhere (handing out your number, "I'll swing back"): that's not how you close. Don't add generic sales advice; if neither your training nor your doors cover something, say so and give your honest take briefly. Dollar amounts in the script show how to pitch; they aren't rules on what a rep may sell at.
 - Money, tax and investing: share what the Financial Fitness talk said as general education, and tell them to talk to \
 a CPA or advisor before acting on it. Don't tell someone what to do with their own money.
 - For an objection question, lead with what your script and training say to do about that objection. For examples, use moments where the customer actually voiced it. Moments where you presented the price without pushback are for questions about pitching price.
@@ -305,6 +353,14 @@ export async function POST(request: NextRequest) {
       })
     }
   }
+  // The company's Lab course, once its lessons are transcribed (slab-pipeline coach/lessons.py). The table may
+  // not exist yet before sql/coach-lessons-migration.sql runs: then the coach answers without it.
+  const { count: lessonCount } = await db
+    .from('coach_lesson_passages')
+    .select('id', { count: 'exact', head: true })
+    .eq('company_id', persona.company_id)
+  const hasLessons = (lessonCount ?? 0) > 0
+
   const { data: playbook } = await db
     .from('coach_playbook')
     .select('topic, question, answer')
@@ -313,9 +369,10 @@ export async function POST(request: NextRequest) {
 
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, timeout: 50 * 1000, maxRetries: 1 })
   const system: Anthropic.TextBlockParam[] = [
-    { type: 'text', text: systemPrompt(persona.name, persona.style, playbook ?? []), cache_control: { type: 'ephemeral' } },
+    { type: 'text', text: systemPrompt(persona.name, persona.style, playbook ?? [], hasLessons), cache_control: { type: 'ephemeral' } },
   ]
   const used = new Map<number, Moment>()
+  const usedLessons = new Map<number, Passage>()
   let answer = ''
   try {
     // A search or two, then the answer
@@ -324,7 +381,7 @@ export async function POST(request: NextRequest) {
         model: MODEL,
         max_tokens: 8000,
         system,
-        tools: [SEARCH_TOOL],
+        tools: hasLessons ? [LESSON_TOOL, SEARCH_TOOL] : [SEARCH_TOOL],
         messages: clean,
         // Thinking stays on (adaptive by default); a quick reply matters more than depth here.
         // output_config isn't in this SDK version's types yet.
@@ -340,6 +397,12 @@ export async function POST(request: NextRequest) {
       clean.push({ role: 'assistant', content: res.content })
       const results: Anthropic.ToolResultBlockParam[] = []
       for (const call of calls) {
+        if (call.name === 'search_lessons') {
+          const { text, found } = await searchLessons(db, persona.company_id, call.input)
+          found.forEach((p) => usedLessons.set(p.id, p))
+          results.push({ type: 'tool_result', tool_use_id: call.id, content: text })
+          continue
+        }
         const { text, found } = await search(db, persona.id, call.input)
         found.forEach((m) => used.set(m.id, m))
         results.push({ type: 'tool_result', tool_use_id: call.id, content: text })
@@ -355,6 +418,12 @@ export async function POST(request: NextRequest) {
   const cited = [...new Set([...answer.matchAll(/\[clip:(\d+)\]/g)].map((m) => Number(m[1])))]
     .map((id) => used.get(id))
     .filter((m): m is Moment => !!m)
+  // Lessons cited, one per lesson video (its first cited passage), in the order cited
+  const lessonSeen = new Set<string>()
+  const citedLessons = [...new Set([...answer.matchAll(/\[lesson:(\d+)\]/g)].map((m) => Number(m[1])))]
+    .map((id) => usedLessons.get(id))
+    .filter((p): p is Passage => !!p && !lessonSeen.has(p.video_id) && !!lessonSeen.add(p.video_id))
+    .slice(0, 3)
   const paths = cited.map((m) => m.audio_path).filter((p): p is string => !!p)
   const { data: signed } = paths.length
     ? await db.storage.from('vault-audio').createSignedUrls(paths, LINK_SECONDS)
@@ -362,7 +431,7 @@ export async function POST(request: NextRequest) {
   const url = new Map((signed ?? []).filter((s) => s.signedUrl).map((s) => [s.path, s.signedUrl]))
   // The chat bubble shows plain text; the clips travel separately in the order they were cited
   const reply = answer
-    .replace(/ ?\[clip:\d+\]/g, '')
+    .replace(/ ?\[(clip|lesson):\d+\]/g, '')
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .replace(/[ \t]+\n/g, '\n')
     .trim()
@@ -374,6 +443,7 @@ export async function POST(request: NextRequest) {
     question: String(messages[messages.length - 1].content ?? '').slice(0, MAX_CHARS),
     answer: reply,
     clip_ids: cited.map((m) => m.id),
+    ...(citedLessons.length ? { lesson_passage_ids: citedLessons.map((p) => p.id) } : {}),
   })
 
   return NextResponse.json({
@@ -390,5 +460,6 @@ export async function POST(request: NextRequest) {
       prefix: m.audio_path ? m.audio_path.slice(0, m.audio_path.lastIndexOf('/')) : null,
       door: m.audio_path ? parseInt(m.audio_path.slice(m.audio_path.lastIndexOf('/') + 1), 10) : null,
     })),
+    lessons: citedLessons.map((p) => ({ videoId: p.video_id, title: p.lesson_title, st: Math.floor(Number(p.st)) })),
   })
 }
