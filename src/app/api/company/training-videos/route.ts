@@ -1,5 +1,6 @@
 import { createClient } from '@/utils/supabase/server'
 import { NextRequest, NextResponse } from 'next/server'
+import { driveFileId } from '@/utils/driveVideo'
 
 // GET /api/company/training-videos - List all videos for user's company
 export async function GET(request: NextRequest) {
@@ -94,6 +95,12 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
+    if (video_type === 'drive' && !driveFileId(youtube_url)) {
+      return NextResponse.json({
+        error: 'A Google Drive share link is required for Drive videos'
+      }, { status: 400 })
+    }
+
     if (video_type === 'upload' && !storage_path) {
       return NextResponse.json({
         error: 'storage_path is required for uploaded videos'
@@ -108,7 +115,8 @@ export async function POST(request: NextRequest) {
         title,
         description,
         video_type,
-        youtube_url: video_type === 'youtube' ? youtube_url : null,
+        // Drive videos keep their share link here too (src/utils/driveVideo.ts)
+        youtube_url: video_type === 'youtube' || video_type === 'drive' ? youtube_url : null,
         storage_path: video_type === 'upload' ? storage_path : null,
         thumbnail_url,
         duration,

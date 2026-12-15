@@ -4,12 +4,13 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@/utils/supabase/client'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import { driveEmbedUrl } from '@/utils/driveVideo'
 
 interface Video {
   id: string
   title: string
   description: string | null
-  video_type: 'youtube' | 'upload'
+  video_type: 'youtube' | 'upload' | 'drive'
   youtube_url: string | null
   storage_path: string | null
   thumbnail_url: string | null
@@ -256,7 +257,14 @@ export default function PlaylistDetailPage() {
               </div>
 
               <div className="aspect-video bg-black">
-                {selectedVideo.video_type === 'youtube' && selectedVideo.youtube_url ? (
+                {selectedVideo.video_type === 'drive' && driveEmbedUrl(selectedVideo.youtube_url) ? (
+                  <iframe
+                    src={driveEmbedUrl(selectedVideo.youtube_url)!}
+                    className="w-full h-full"
+                    allowFullScreen
+                    allow="autoplay; encrypted-media; fullscreen"
+                  />
+                ) : selectedVideo.video_type === 'youtube' && selectedVideo.youtube_url ? (
                   <iframe
                     src={`https://www.youtube.com/embed/${extractYouTubeId(selectedVideo.youtube_url)}`}
                     className="w-full h-full"
