@@ -67,6 +67,7 @@
           onReady: function () { if (autoplay) player.playVideo(); post(); },
           onStateChange: function (e) {
             tap.className = e.data === 1 ? '' : 'paused';
+            if (e.data === 1) tap.style.pointerEvents = '';
             if (e.data === 0) { if (max >= (player.getDuration() || 0) - 3) ended = true; post(); }
           }
         }
@@ -75,7 +76,10 @@
     };
     tap.addEventListener('click', function () {
       if (!player || !player.getPlayerState) return;
-      if (player.getPlayerState() === 1) player.pauseVideo(); else player.playVideo();
+      if (player.getPlayerState() === 1) { player.pauseVideo(); return; }
+      player.playVideo();
+      // some phones won't start sound from a tap outside YouTube's own frame: then let the next tap reach YouTube
+      setTimeout(function () { if (player.getPlayerState() !== 1) tap.style.pointerEvents = 'none'; }, 1200);
     });
     var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; document.head.appendChild(s);
   })();
