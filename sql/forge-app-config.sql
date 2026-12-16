@@ -2,6 +2,8 @@
 -- Run once in the Supabase SQL editor. Re-running is safe: it refreshes the branding and the coach's pitches,
 -- and never touches a playbook the team has filled in on the website.
 --
+-- Since 2026-12-16 Forge is an extension of Ace: forge-ace-lab.sql copies Ace's course into its Lab (without Module 1),
+-- the Vault is Marshall and Rylan, the Library is Ace's, and the placeholders are off. What follows was the first setup:
 -- The app starts empty on purpose:
 --   * no lessons, no Vault days and no Library files of its own yet. features.placeholders fills each page with
 --     "coming soon" stand-ins (numbered Lab houses, a Forge Enterprises Vault card and reels, Library rows),
@@ -61,8 +63,10 @@ SELECT c.id,
     "vaultUnlockXp": 0,
     "chatUnlockXp": 0,
     "library": true,
-    "aceLibrary": false,
-    "placeholders": true,
+    "aceLibrary": true,
+    "placeholders": false,
+    "plannedLessons": 19,
+    "marshallVideos": true,
     "monthlyPrize": false
   }'::jsonb,
   '{}'::jsonb
