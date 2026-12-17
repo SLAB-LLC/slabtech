@@ -6,7 +6,7 @@ export default function ProCard({ action, note }: { action: ReactNode; note?: Re
   return (
     <div className="pro-card">
       <div className="pro-in">
-        <i className="pro-sp" style={{ left: 30, top: 70 }} />
+        <i className="pro-sp" style={{ left: 170, top: 52 }} />
         <i className="pro-sp" style={{ left: 160, top: 16, animationDelay: '.6s' }} />
         <i className="pro-sp" style={{ left: 118, top: 24, animationDelay: '1.1s' }} />
         <i className="pro-sp" style={{ right: 70, top: 12, animationDelay: '.3s' }} />
