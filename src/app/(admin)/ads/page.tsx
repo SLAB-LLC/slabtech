@@ -30,7 +30,7 @@ const BLANK = { sponsor: '', title: '', body: '', cta_label: 'Learn more', url: 
 // The spots in the app (sql/ad-placements-migration.sql). No spot ticked = every spot.
 const SPOTS: { key: string; name: string; kind: string }[] = [
   { key: 'board', name: 'Leaderboard bar', kind: 'Always on screen: rotates with Throwdown Thursday at the top' },
-  { key: 'vault', name: 'Vault card', kind: 'Always on screen: under the reps in the Vault' },
+  { key: 'reel', name: 'End of reels', kind: 'Full screen: after the last free reel in the Vault' },
   { key: 'lesson', name: 'Lesson card', kind: 'Always on screen: under a training' },
   { key: 'quiz', name: 'Quiz card', kind: 'Always on screen: under a quiz' },
   { key: 'break', name: 'Ad break', kind: 'Pop-up: full screen before a Vault day, skip after 5s' },
