@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { PRO_TRIAL_DAYS } from '@/utils/solo/plan'
+import WhoMarshall from './WhoMarshall'
 
 /** The glowing SLAB Pro card: Marshall talking, sparkles, falling coins. `action` is its button (a link or a form). */
 export default function ProCard({ action, note }: { action: ReactNode; note?: ReactNode }) {
@@ -29,6 +30,7 @@ export default function ProCard({ action, note }: { action: ReactNode; note?: Re
           <li>The Vault: EVERYTHING</li>
           <li>Listen with the app closed</li>
         </ul>
+        <WhoMarshall />
         <div className="pro-go">{action}</div>
         {note}
         {/* warm the frames the animation swaps between */}

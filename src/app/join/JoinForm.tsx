@@ -75,13 +75,10 @@ export default function JoinForm() {
         </h3>
         <div className="row">
           <div className="av">
-            YOUR
-            <br />
-            AVATAR
-            <br />
-            IN THE
-            <br />
-            APP
+            <svg viewBox="0 0 32 40" shapeRendering="crispEdges">
+              <circle cx="16" cy="15" r="7" fill="#0a0300" stroke="#ff8a2a" strokeWidth="1" />
+              <path d="M3 40 C3 29 9 25 16 25 C23 25 29 29 29 40 Z" fill="#0a0300" stroke="#ff8a2a" strokeWidth="1" />
+            </svg>
           </div>
           <div className="f">
             <span>NAME</span>
@@ -96,7 +93,7 @@ export default function JoinForm() {
         <div className="stamp">FREE</div>
       </div>
 
-      <div className="crt-box" style={{ marginTop: 16 }}>
+      <div className="crt-box front">
         <label htmlFor="j-name">NAME</label>
         <input id="j-name" className="crt-in" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Jake Miller" required minLength={2} maxLength={60} />
         <label htmlFor="j-email">EMAIL</label>
