@@ -3,9 +3,7 @@
 import Link from 'next/link'
 import { useState } from 'react'
 
-const input =
-  'mt-1 w-full rounded-md border border-[#3a3a3d] bg-[#18181a] px-3 py-3 text-base text-white outline-none focus:border-[#F4711E]'
-
+/** Free sign-up as a Rookie ID that prints itself while the rep types (CRT look, see components/solo/crt.css). */
 export default function JoinForm() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -39,59 +37,103 @@ export default function JoinForm() {
 
   if (sentTo) {
     return (
-      <div className="mt-8 rounded-lg border border-[#F4711E] bg-[#18181a] p-6">
-        <h2 className="text-2xl font-black">Check your email</h2>
-        <p className="mt-2 text-[#c9c9c9]">
-          We sent a link to <b className="text-white">{sentTo}</b>. Tap it to confirm, then sign in on the SLAB app.
-        </p>
-        <p className="mt-4 text-sm text-[#9a9a9a]">Nothing after a minute? Check spam.</p>
-      </div>
+      <>
+        <svg width="120" height="84" viewBox="0 0 30 21" shapeRendering="crispEdges" aria-hidden="true" style={{ display: 'block', margin: '20px auto 4px', filter: 'drop-shadow(0 0 4px #F4711E)' }}>
+          <rect x="1" y="1" width="28" height="19" fill="none" stroke="#ff8a2a" strokeWidth="1.4" />
+          <polyline points="1,1 15,12 29,1" fill="none" stroke="#ff8a2a" strokeWidth="1.4" />
+        </svg>
+        <h1 className="crt-h">CHECK YOUR EMAIL</h1>
+        <div className="crt-box" style={{ padding: 14 }} role="status">
+          <p className="crt-p" style={{ margin: 0 }}>
+            &gt; TRANSMISSION SENT TO
+            <br />
+            <b style={{ color: '#ffd0a8', fontSize: 15, wordBreak: 'break-all' }}>{sentTo}</b>
+          </p>
+        </div>
+        <ul className="crt-list">
+          <li>Open the email from SLAB</li>
+          <li>Tap CONFIRM</li>
+          <li>Sign in on the SLAB app</li>
+        </ul>
+        <p className="crt-small">Nothing after a minute? Check spam.</p>
+        <button type="button" className="crt-link" onClick={() => { setSentTo(''); setPassword('') }}>
+          &gt; wrong email? start over
+        </button>
+      </>
     )
   }
 
   return (
-    <form onSubmit={submit} className="mt-8 space-y-4">
-      <label className="block text-sm font-semibold">
-        Your name
-        <input className={input} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required minLength={2} maxLength={60} />
-      </label>
-      <label className="block text-sm font-semibold">
-        Email
-        <input className={input} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
-      </label>
-      <label className="block text-sm font-semibold">
-        Password
-        <input className={input} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} maxLength={72} />
-        <span className="mt-1 block text-xs font-normal text-[#9a9a9a]">At least 8 characters</span>
-      </label>
-      <label className="flex items-start gap-3 text-sm text-[#c9c9c9]">
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-5 w-5 accent-[#F4711E]" />
+    <form onSubmit={submit}>
+      <h1 className="crt-sub" style={{ margin: '10px 0 14px', fontWeight: 400 }}>
+        PRINTING YOUR ROOKIE ID...
+      </h1>
+      <div className="crt-id" aria-hidden="true">
+        <h3>
+          <span>SLAB LAB</span>
+          <span>ROOKIE ID</span>
+        </h3>
+        <div className="row">
+          <div className="av">
+            YOUR
+            <br />
+            AVATAR
+            <br />
+            IN THE
+            <br />
+            APP
+          </div>
+          <div className="f">
+            <span>NAME</span>
+            <div className="v">{name.trim().toUpperCase() || '_'}</div>
+            <span>EMAIL</span>
+            <div className="v sm">{email.trim() || '_'}</div>
+            <span>RANK</span>
+            <div className="v">ROOKIE · 0 XP</div>
+          </div>
+        </div>
+        <div className="bc" />
+        <div className="stamp">FREE</div>
+      </div>
+
+      <div className="crt-box" style={{ marginTop: 16 }}>
+        <label htmlFor="j-name">NAME</label>
+        <input id="j-name" className="crt-in" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="Jake Miller" required minLength={2} maxLength={60} />
+        <label htmlFor="j-email">EMAIL</label>
+        <input id="j-email" className="crt-in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" placeholder="you@gmail.com" required />
+        <label htmlFor="j-pw">PASSCODE</label>
+        <input id="j-pw" className="crt-in" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="••••••••" required minLength={8} maxLength={72} />
+        <div className="crt-hint">8+ CHARACTERS</div>
+      </div>
+
+      <label className="crt-chk">
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+        <span className="bx" aria-hidden="true">
+          [<b>{agreed ? 'X' : ' '}</b>]
+        </span>
         <span>
-          I agree to the{' '}
-          <Link href="/terms" className="text-[#F4711E] underline" target="_blank">
-            Terms
+          I AGREE TO THE{' '}
+          <Link href="/terms" target="_blank" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>
+            TERMS
           </Link>{' '}
-          and{' '}
-          <Link href="/privacy" className="text-[#F4711E] underline" target="_blank">
-            Privacy Policy
+          AND{' '}
+          <Link href="/privacy" target="_blank" style={{ textDecoration: 'underline', textUnderlineOffset: 3 }}>
+            PRIVACY POLICY
           </Link>
         </span>
       </label>
       {error && (
-        <p role="alert" className="rounded-md bg-[#3a1410] px-3 py-2 text-sm text-[#ffb4a6]">
-          {error}
+        <p role="alert" className="crt-err">
+          &gt; {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full rounded-md bg-[#F4711E] px-4 py-3 text-base font-black text-black hover:bg-[#ff8a3d] disabled:opacity-60"
-      >
-        {busy ? 'Creating your account…' : 'Create free account'}
+      <button type="submit" disabled={busy} className="crt-go">
+        {busy ? 'PRINTING...' : '> PRINT MY ID_'}
       </button>
-      <p className="text-center text-sm text-[#9a9a9a]">
-        Your company already uses SLAB? Ask your manager for an invite instead.
-      </p>
+      <p className="crt-small">Your company already uses SLAB? Ask your manager for an invite instead.</p>
+      <Link href="/login" className="crt-link">
+        &gt; already enlisted? log on
+      </Link>
     </form>
   )
 }

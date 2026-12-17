@@ -9,7 +9,8 @@ import { usePathname } from 'next/navigation';
  */
 export default function GlobalFooter() {
   const pathname = usePathname();
-  if (pathname === '/') return null;
+  // The home page and the CRT solo pages (/join, /pro) carry their own footers
+  if (pathname === '/' || pathname?.startsWith('/join') || pathname === '/pro' || pathname?.startsWith('/pro/')) return null;
 
   return (
     <footer className="border-t border-gray-200 py-4 text-center text-sm text-gray-400">

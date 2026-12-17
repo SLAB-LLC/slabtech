@@ -10,10 +10,6 @@ export const metadata: Metadata = {
 export default function JoinPage() {
   return (
     <SoloShell>
-      <h1 className="text-4xl font-black leading-tight">Join SLAB free</h1>
-      <p className="mt-3 text-[#c9c9c9]">
-        Train on real doors from top reps. No company needed, no card needed.
-      </p>
       <JoinForm />
     </SoloShell>
   )
