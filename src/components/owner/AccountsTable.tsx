@@ -152,21 +152,21 @@ export function AccountsTable({ slug }: { slug: string }) {
             <Text variant="muted" className="text-gray-500">No users found</Text>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[calc(100vh-14rem)] min-h-[320px] [scrollbar-width:auto] [scrollbar-color:#9ca3af_#f3f4f6]">
             <table className="min-w-full">
-              <thead>
+              <thead className="sticky top-0 z-20 bg-white shadow-[0_1px_0_#e5e7eb]">
                 <tr className="border-b border-gray-200">
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">User</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Email</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Role · Level</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Created</th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                  <th className="sticky right-0 z-10 bg-white px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.2)]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
                 {users.map((user) => (
-                  <tr key={user.id} className="hover:bg-gray-50">
+                  <tr key={user.id} className="group hover:bg-gray-50">
                     <td className="px-4 py-4">
                       <Text className="font-medium text-gray-900">{user.display_name || 'No name'}</Text>
                     </td>
@@ -200,7 +200,7 @@ export function AccountsTable({ slug }: { slug: string }) {
                         {new Date(user.created_at).toLocaleDateString()}
                       </Text>
                     </td>
-                    <td className="px-4 py-4 text-right">
+                    <td className="sticky right-0 z-10 bg-white group-hover:bg-gray-50 px-4 py-4 text-right whitespace-nowrap shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.2)]">
                       <div className="flex items-center justify-end gap-3">
                         <Link
                           href={`/c/${slug}/users/${user.id}`}

@@ -310,9 +310,11 @@ export function RosterTab({ slug, me, owner, companyId, roster, setRoster, reloa
       )}
 
       {/* The roster */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
+      {/* Capped to the screen height so the side-to-side scrollbar is always in view, with the
+          header pinned on top and the On / Reset password column pinned on the right. */}
+      <div className="bg-white rounded-lg border border-gray-200 overflow-auto max-h-[calc(100vh-14rem)] min-h-[320px] [scrollbar-width:auto] [scrollbar-color:#9ca3af_#f3f4f6]">
         <table className="min-w-full text-sm">
-          <thead className="bg-gray-50 border-b border-gray-200">
+          <thead className="bg-gray-50 border-b border-gray-200 sticky top-0 z-20 shadow-[0_1px_0_#e5e7eb]">
             <tr>
               {owner && (
                 <th className="px-3 py-2 w-8">
@@ -329,8 +331,9 @@ export function RosterTab({ slug, me, owner, companyId, roster, setRoster, reloa
               {th('lessons', 'Lessons', true)}
               {th('lastActive', 'Last active')}
               {seasonOn && <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase whitespace-nowrap">Summer start</th>}
-              {owner && <th className="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase">On</th>}
-              <th className="px-3 py-2"></th>
+              <th className="sticky right-0 z-10 bg-gray-50 px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase whitespace-nowrap shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.2)]">
+                {owner ? 'On · Actions' : ''}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
@@ -345,7 +348,7 @@ export function RosterTab({ slug, me, owner, companyId, roster, setRoster, reloa
               const d = daysSince(r.lastActive)
               const self = r.id === me.id
               return (
-                <tr key={r.id} className={`hover:bg-gray-50 ${r.active ? '' : 'opacity-60'}`}>
+                <tr key={r.id} className={`group hover:bg-gray-50 ${r.active ? '' : 'opacity-60'}`}>
                   {owner && (
                     <td className="px-3 py-2">
                       {canEdit(r) && <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleOne(r.id)} aria-label={`Select ${r.name}`} />}
@@ -430,17 +433,17 @@ export function RosterTab({ slug, me, owner, companyId, roster, setRoster, reloa
                       {r.seasonStart ? new Date(`${r.seasonStart}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : r.level === 'rookie' ? '—' : ''}
                     </td>
                   )}
-                  {owner && (
-                    <td className="px-3 py-2">
-                      <Switch on={r.active} disabled={!canToggle(r)} onClick={() => toggleActive(r)} label={`${r.active ? 'Turn off' : 'Turn on'} ${r.name}`} />
-                    </td>
-                  )}
-                  <td className="px-3 py-2 text-right whitespace-nowrap">
+                  <td className="sticky right-0 z-10 bg-white group-hover:bg-gray-50 px-3 py-2 whitespace-nowrap shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.2)]">
+                    <div className="flex items-center gap-3">
+                      {owner && (
+                        <Switch on={r.active} disabled={!canToggle(r)} onClick={() => toggleActive(r)} label={`${r.active ? 'Turn off' : 'Turn on'} ${r.name}`} />
+                      )}
                       {owner && !self && canResetPassword(me.role, r.role) && (
-                        <button type="button" onClick={() => setResetting(r)} className="text-xs font-medium text-gray-500 hover:text-gray-800 hover:underline">
+                        <button type="button" onClick={() => setResetting(r)} className="text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline">
                           Reset password
                         </button>
                       )}
+                    </div>
                   </td>
                 </tr>
               )
