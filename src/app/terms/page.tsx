@@ -2,14 +2,14 @@ import Link from 'next/link'
 
 export const metadata = {
   title: 'Terms of Service | SLAB',
-  description: 'Terms of Service for SLAB — AI-powered sales call transcription and analytics.',
+  description: 'Terms of Service for SLAB, the sales training app.',
 }
 
 export default function TermsOfService() {
   return (
     <div className="max-w-4xl mx-auto px-6 py-12 prose prose-slate">
       <h1>Terms of Service</h1>
-      <p>Last updated: December 8, 2026</p>
+      <p>Last updated: December 17, 2026</p>
       <p>
         Please read these Terms of Service (&quot;Terms&quot;) carefully before using SLAB
         (&quot;the Service&quot;). By accessing or using the Service, you agree to be bound by these
@@ -20,16 +20,18 @@ export default function TermsOfService() {
 
       <h2>1. Description of Service</h2>
       <p>
-        SLAB is an AI-powered sales call transcription and analytics platform. The Service
-        enables authorized users to record sales conversations, generate transcripts with automatic
-        PII redaction, access training videos, and collaborate with their team through leaderboards,
-        messaging, and performance insights.
+        SLAB is a sales training app. The Service gives users training lessons, quizzes,
+        roleplays, recordings of real sales conversations, an AI coach, and leaderboards. Users who
+        sign in through a subscribing company may also record sales conversations, generate
+        transcripts with automatic PII redaction, and collaborate with their team through messaging
+        and performance insights.
       </p>
 
       <h2>2. Eligibility &amp; Account Access</h2>
       <p>
-        Access to the Service is granted exclusively to authorized employees and representatives of
-        companies that hold an active SLAB Training subscription. You must be at least 18 years old
+        You may use the Service either (a) as an authorized employee or representative of a company
+        that holds an active SLAB Training subscription, or (b) as an individual on the free plan or
+        a paid SLAB Pro plan. You must be at least 18 years old
         to use the Service. You are responsible for maintaining the confidentiality of your login
         credentials and for all activity that occurs under your account. You agree to notify us
         immediately of any unauthorized use of your account.
@@ -65,8 +67,8 @@ export default function TermsOfService() {
 
       <h2>4. Data &amp; Privacy</h2>
       <p>
-        The Service processes audio recordings, transcripts, and associated metadata on behalf of
-        your employer (the subscribing company). Personal information collected or generated through
+        For company accounts, the Service processes audio recordings, transcripts, and associated
+        metadata on behalf of your company (the subscribing company). Personal information collected or generated through
         the Service is subject to the SLAB Training{' '}
         <Link href="/privacy">Privacy Policy</Link>.
       </p>
@@ -96,7 +98,8 @@ export default function TermsOfService() {
         All content, features, and functionality of the Service — including software, design, text,
         graphics, and logos — are owned by SLAB Training and are protected by applicable intellectual
         property laws. Your use of the Service does not grant you any ownership rights. Transcripts
-        and recordings generated through your use remain the property of the subscribing company.
+        and recordings generated through a company account remain the property of the subscribing
+        company.
       </p>
 
       <h2>7. AI-Generated Content</h2>
