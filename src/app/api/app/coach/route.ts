@@ -48,7 +48,7 @@ const PRO_DAILY_LIMIT = Math.max(1, parseInt(process.env.COACH_PRO_DAILY_LIMIT ?
 const DAY_TIME_ZONE = 'America/Denver'
 // Launch switch, flipped with PLANS_LIVE in slab-mobile src/game/boot.ts: until then a Free solo rep
 // on an app that doesn't know Chad keeps Ask Marshall at one question a day
-const CHAD_FOR_FREE = false
+const CHAD_FOR_FREE = true
 const TAGS = ['price', 'spouse', 'delay', 'diy', 'competitor', 'not_interested', 'no_problem', 'presenting_price', 'opener', 'close']
 
 const SEARCH_TOOL: Anthropic.Tool = {
