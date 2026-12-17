@@ -18,18 +18,32 @@ interface Ad {
   starts_on: string | null
   ends_on: string | null
   weight: number
+  placements: string[] | null
+  accent: string | null
   views: number
   clicks: number
   created_at: string
 }
 
-const BLANK = { sponsor: '', title: '', body: '', cta_label: 'Learn more', url: '', image_url: '', starts_on: '', ends_on: '', weight: 1, active: true }
+const BLANK = { sponsor: '', title: '', body: '', cta_label: 'Learn more', url: '', image_url: '', starts_on: '', ends_on: '', weight: 1, active: true, placements: [] as string[], accent: '' }
+
+// The spots in the app (sql/ad-placements-migration.sql). No spot ticked = every spot.
+const SPOTS: { key: string; name: string; kind: string }[] = [
+  { key: 'board', name: 'Leaderboard bar', kind: 'Always on screen: rotates with Throwdown Thursday at the top' },
+  { key: 'reel', name: 'End of reels', kind: 'Full screen: after the last free reel in the Vault' },
+  { key: 'lesson', name: 'Lesson card', kind: 'Always on screen: under a training' },
+  { key: 'quiz', name: 'Quiz card', kind: 'Always on screen: under a quiz' },
+  { key: 'break', name: 'Ad break', kind: 'Pop-up: full screen before a Vault day, skip after 5s' },
+  { key: 'reward', name: 'Rewarded ad', kind: 'Pop-up: 15s, rep chooses it for +1 question or +1 spin' },
+]
+const spotNames = (p: string[] | null) => (!p || !p.length ? 'Every spot' : SPOTS.filter((s) => p.includes(s.key)).map((s) => s.name).join(', '))
 type Draft = typeof BLANK
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 
 const fromAd = (a: Ad): Draft => ({
   sponsor: a.sponsor ?? '', title: a.title, body: a.body, cta_label: a.cta_label, url: a.url ?? '', image_url: a.image_url ?? '',
   starts_on: a.starts_on ?? '', ends_on: a.ends_on ?? '', weight: a.weight, active: a.active,
+  placements: a.placements ?? [], accent: a.accent ?? '',
 })
 
 function running(a: Ad): 'Running' | 'Off' | 'Scheduled' | 'Ended' {
@@ -62,11 +76,14 @@ export default function AdsPage() {
     const url = draft.url.trim()
     if (!draft.title.trim()) return setError('Give the ad a headline.')
     if (url && url !== 'pro' && !/^https:\/\//i.test(url)) return setError('The link must start with https://, or be the word pro to open the Go Pro sheet.')
+    const accent = draft.accent.trim()
+    if (accent && !/^#[0-9a-f]{6}$/i.test(accent)) return setError('The color must look like #1E6BFF, or be empty for SLAB orange.')
     setSaving(true); setError(null)
     const row = {
       sponsor: draft.sponsor.trim() || null, title: draft.title.trim(), body: draft.body.trim(), cta_label: draft.cta_label.trim() || 'Learn more',
       url: url || null, image_url: draft.image_url.trim() || null, starts_on: draft.starts_on || null, ends_on: draft.ends_on || null,
       weight: Math.min(10, Math.max(1, Number(draft.weight) || 1)), active: draft.active, updated_at: new Date().toISOString(),
+      placements: draft.placements, accent: accent || null,
     }
     const res = editing === 'new' ? await supabase.from('house_ads').insert(row) : await supabase.from('house_ads').update(row).eq('id', editing as string)
     setSaving(false)
@@ -167,6 +184,25 @@ export default function AdsPage() {
                 <input id="ad-weight" type="number" min={1} max={10} className={field} value={draft.weight} onChange={(e) => setDraft({ ...draft, weight: Number(e.target.value) })} />
               </div>
             </div>
+            <div>
+              <label className={label} htmlFor="ad-accent">Color (the sponsor&apos;s, like #1E6BFF; empty for SLAB orange)</label>
+              <div className="flex items-center gap-2">
+                <input type="color" aria-label="Pick a color" className="h-9 w-12 cursor-pointer rounded border border-gray-300" value={/^#[0-9a-f]{6}$/i.test(draft.accent) ? draft.accent : '#F4711E'} onChange={(e) => setDraft({ ...draft, accent: e.target.value })} />
+                <input id="ad-accent" className={field} maxLength={7} placeholder="#F4711E" value={draft.accent} onChange={(e) => setDraft({ ...draft, accent: e.target.value })} />
+              </div>
+            </div>
+            <fieldset className="lg:col-span-2">
+              <legend className={label}>Where it shows (tick none for every spot)</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {SPOTS.map((sp) => (
+                  <label key={sp.key} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${draft.placements.includes(sp.key) ? 'border-midnight-blue bg-blue-50' : 'border-gray-200'}`}>
+                    <input type="checkbox" className="mt-0.5" checked={draft.placements.includes(sp.key)}
+                      onChange={(e) => setDraft({ ...draft, placements: e.target.checked ? [...draft.placements, sp.key] : draft.placements.filter((k) => k !== sp.key) })} />
+                    <span><span className="block font-medium text-gray-900">{sp.name}</span><span className="block text-xs text-gray-500">{sp.kind}</span></span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <label className="flex items-center gap-2 text-sm text-gray-800">
               <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })} />
               Turned on
@@ -198,6 +234,7 @@ export default function AdsPage() {
                     <div className="font-semibold text-gray-900">{a.title}</div>
                     <div className="max-w-md text-gray-600">{a.body}</div>
                     {(a.starts_on || a.ends_on) && <div className="mt-1 text-xs text-gray-500">{a.starts_on || 'now'} to {a.ends_on || 'no end'}</div>}
+                    <div className="mt-1 flex items-center gap-1.5 text-xs text-gray-500">{a.accent && <span className="inline-block h-3 w-3 rounded-full border border-gray-300" style={{ background: a.accent }} />}{spotNames(a.placements)}</div>
                   </td>
                   <td className="px-4 py-3 text-gray-700">{a.sponsor || 'SLAB'}</td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge[st]}`}>{st}</span></td>
