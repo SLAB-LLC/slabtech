@@ -56,7 +56,7 @@ export default async function ProPage({ searchParams }: { searchParams: Promise<
         </div>
       )}
       <div className="plan-grid">
-        <div>
+        <div className="plan-pro">
           <ProCard
             action={
               <Link href="/join" className="crt-go" style={{ marginTop: 0 }}>
