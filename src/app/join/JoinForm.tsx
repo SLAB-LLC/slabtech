@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
+import { WEAK_PASSWORD_MESSAGE, looksTooCommon } from '@/utils/auth/weak-password'
 
 /** Free sign-up as a Rookie ID that prints itself while the rep types (CRT look, see components/solo/crt.css). */
 export default function JoinForm() {
@@ -18,6 +19,7 @@ export default function JoinForm() {
     if (busy) return
     setError('')
     if (!agreed) return setError('Agree to the terms to continue')
+    if (looksTooCommon(password)) return setError(WEAK_PASSWORD_MESSAGE)
     setBusy(true)
     try {
       const res = await fetch('/api/solo/signup', {
@@ -100,7 +102,7 @@ export default function JoinForm() {
         <input id="j-email" className="crt-in" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" autoCapitalize="none" placeholder="you@gmail.com" required />
         <label htmlFor="j-pw">PASSCODE</label>
         <input id="j-pw" className="crt-in" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="••••••••" required minLength={8} maxLength={72} />
-        <div className="crt-hint">8+ CHARACTERS</div>
+        <div className="crt-hint">8+ CHARACTERS. NOT A COMMON ONE LIKE PASSWORD1 OR 12345678. A SHORT PHRASE WORKS BEST.</div>
       </div>
 
       <label className="crt-chk">
