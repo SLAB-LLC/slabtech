@@ -3,6 +3,7 @@ import { Resend } from 'resend'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
 import { SIGNUP_CODE_MINUTES, SOLO_COMPANY_SLUG, makeConfirmToken, newSignupCode, siteOrigin } from '@/utils/solo/plan'
 import { resendFrom } from '@/utils/email/from'
+import { WEAK_PASSWORD_MESSAGE, isWeakPasswordError, looksTooCommon } from '@/utils/auth/weak-password'
 
 /**
  * POST /api/solo/signup { email, password, displayName, via?, industry? }
@@ -15,7 +16,8 @@ import { resendFrom } from '@/utils/email/from'
  * - The email must be confirmed (link or code) before the account can sign in.
  * - A sign-up that was never confirmed can be started again from the app: it gets a new code
  *   and the new password. A confirmed account is never touched.
- * - Limits: 5 tries an hour per network, 3 a day per email (solo_signup_attempts).
+ * - Limits: 5 tries an hour per network, 3 a day per email (solo_signup_attempts). A try turned down
+ *   because the password is in known leaks does not count, so picking a better one is never locked out.
  */
 
 const PER_IP_HOUR = 5
@@ -41,6 +43,8 @@ export async function POST(request: NextRequest) {
   if (password.length < 8) return NextResponse.json({ error: 'Password must be at least 8 characters' }, { status: 400 })
   if (password.length > 72) return NextResponse.json({ error: 'Password is too long' }, { status: 400 })
   if (displayName.length < 2) return NextResponse.json({ error: 'Enter your name' }, { status: 400 })
+  // Checked before a try is counted, so an obvious one costs nothing
+  if (looksTooCommon(password)) return NextResponse.json({ error: WEAK_PASSWORD_MESSAGE, code: 'weak_password' }, { status: 422 })
 
   const apiKey = process.env.RESEND_API_KEY
   if (!apiKey) {
@@ -80,6 +84,10 @@ export async function POST(request: NextRequest) {
     // Access lives in app metadata, which only the server can write
     app_metadata: { role: 'user', level: 'rookie', company_id: company.id },
   })
+  if (isWeakPasswordError(error)) {
+    await forgetAttempt()
+    return NextResponse.json({ error: WEAK_PASSWORD_MESSAGE, code: 'weak_password' }, { status: 422 })
+  }
   if (error || !data.user) {
     const taken = /already|registered|exists/i.test(error?.message || '')
     if (!taken) {
@@ -92,6 +100,10 @@ export async function POST(request: NextRequest) {
     const restart = viaCode && prof && prof.company_id === company.id && old?.user && !old.user.email_confirmed_at && !old.user.last_sign_in_at
     if (!restart) return NextResponse.json({ error: 'That email already has an account. Sign in instead.' }, { status: 409 })
     const { error: updateError } = await service.auth.admin.updateUserById(prof.id, { password, user_metadata: userMeta })
+    if (isWeakPasswordError(updateError)) {
+      await forgetAttempt()
+      return NextResponse.json({ error: WEAK_PASSWORD_MESSAGE, code: 'weak_password' }, { status: 422 })
+    }
     if (updateError) {
       console.error('Solo sign-up: restart failed', updateError)
       return NextResponse.json({ error: 'Could not create the account' }, { status: 500 })

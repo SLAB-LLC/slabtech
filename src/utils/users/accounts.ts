@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { createServiceRoleClient } from '@/utils/supabase/service-role'
 import { assignableRoles, canManageCompany, canResetPassword, isLevel, isRole, type UserLevel, type UserRole } from './roles'
+import { WEAK_PASSWORD_MESSAGE, isWeakPasswordError } from '@/utils/auth/weak-password'
 
 /**
  * Creating and changing accounts, the same rules whether a SLAB admin does it from the admin pages or an
@@ -104,6 +105,7 @@ export async function provisionAccount(input: { email: string; password: string;
     // Access lives in app metadata, which only the server can write; the sign-up trigger ignores user metadata for it
     app_metadata: { role: input.role, level: input.level, company_id: input.companyId },
   })
+  if (isWeakPasswordError(error)) throw new AccountError(WEAK_PASSWORD_MESSAGE, 422)
   if (error || !data.user) throw new AccountError(error?.message || 'Failed to create user', 500)
 
   // The sign-up trigger makes the profile; set the fields here too so an older trigger can't leave them off
@@ -207,6 +209,7 @@ export async function setAccountPassword(actor: Actor, targetId: string, passwor
 
   const service = createServiceRoleClient()
   const { error } = await service.auth.admin.updateUserById(targetId, { password: pw })
+  if (isWeakPasswordError(error)) throw new AccountError(WEAK_PASSWORD_MESSAGE, 422)
   if (error) throw new AccountError(error.message, 500)
 
   // Kick every old sign-in (sql/login-sharing-protection.sql). The new password already works, so a
