@@ -195,6 +195,9 @@ header.top nav a{white-space:nowrap}
 .logos{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-around;gap:36px 48px;margin-top:26px}
 .lg{height:36px;width:auto;opacity:.85}
 img.lg{max-width:200px;object-fit:contain}
+.lgl{display:flex;align-items:center;min-height:44px}
+.lgl .lg{transition:opacity .15s}
+.lgl:hover .lg,.lgl:focus-visible .lg{opacity:1}
 .pledge{display:flex;flex-direction:column;align-items:center;justify-content:center;height:auto;font-family:var(--display);line-height:1}
 .pledge b{font-weight:400;font-size:30px;letter-spacing:.08em}
 .pledge span{font-family:var(--pixel);font-size:7px;margin-top:4px;letter-spacing:.2em}
@@ -438,10 +441,11 @@ document.addEventListener('DOMContentLoaded', () => {
   <div class="inner">
     <span class="kicker">ALREADY ON SLAB</span>
     <div class="logos">
-      <img class="lg" src="/home/img/pledge-white.png" alt="Pledge Pest Control" style="height:44px">
-      <img class="lg" src="/home/img/ace-white.png" alt="Ace Cooperatives">
-      <img class="lg" src="/home/img/proterra-white.png" alt="ProTerra Pest Control">
+      <a class="lgl" href="https://pledgepestcontrol.com/" target="_blank" rel="noopener" aria-label="Pledge Pest Control (opens in a new tab)"><img class="lg" src="/home/img/pledge-white.png" alt="Pledge Pest Control" style="height:44px"></a>
+      <a class="lgl" href="https://www.acecooperatives.com/" target="_blank" rel="noopener" aria-label="Ace Cooperatives (opens in a new tab)"><img class="lg" src="/home/img/ace-white.png" alt="Ace Cooperatives"></a>
+      <a class="lgl" href="https://proterracontrol.com/" target="_blank" rel="noopener" aria-label="ProTerra Pest Control (opens in a new tab)"><img class="lg" src="/home/img/proterra-white.png" alt="ProTerra Pest Control"></a>
       <div class="lg forge"><img src="/home/img/forge-white.png" alt="Forge"><span>MARKETING</span></div>
+      <a class="lgl" href="https://fieldarchitect.co/" target="_blank" rel="noopener" aria-label="Field Architect (opens in a new tab)"><img class="lg" src="/home/img/field-architect-white.png" alt="Field Architect" style="height:26px;max-width:230px"></a>
     </div>
     <p class="industries">Works with all industries: Pest, Solar, Fiber, Roofing, etc.</p>
   </div>
